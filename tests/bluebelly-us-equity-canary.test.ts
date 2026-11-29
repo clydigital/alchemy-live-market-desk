@@ -6,10 +6,10 @@ test("reallocate existing 17-slot budget, preserve ETF fallback precedence",()=>
  assert.equal(PREFERRED_US_ETFS.length,15);
  assert.equal(US_EQUITY_CANARY.length,12);
  assert.deepEqual(planUsRecovery(new Set([...US_REPAIR_SYMBOLS,...US_EQUITY_CANARY])),[...US_REPAIR_SYMBOLS]);
- const available=planUsRecovery(new Set(["AVB","EQR",...US_EQUITY_CANARY]));
- assert.equal(available.length,14);
+ const available=planUsRecovery(new Set(["AVB","EQR","VMRK",...US_EQUITY_CANARY]));
+ assert.equal(available.length,13);
  assert(available.length<=US_RECOVERY_BATCH_LIMIT);
- assert.deepEqual(available.slice(0,2),["AVB","EQR"]);
+ assert.deepEqual(available.slice(0,1),["VMRK"]);
 });
 test("equity canary exact listing and completed session, no arbitrary ticker requests",async()=>{
  const now=new Date("2026-11-25T22:00:00Z");
