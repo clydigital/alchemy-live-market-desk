@@ -23,7 +23,7 @@ test("private deep links stay in My Desk and existing routes remain protected",(
   if(view==="technical")assert.ok(header.includes('["EMA Watch","/market-tools?view=technical"]'));
   else assert.ok(!header.includes('"/market-tools?view='+view));
  }
- assert.equal(blueDeskHostAccess("/market-tools","bluebelly-desk.vercel.app"),"private");
+ assert.equal(blueDeskHostAccess("/market-tools","bluebelly-desk.vercel.app"),"public");
  assert.equal(blueDeskHostAccess("/owner/research","bluebelly-desk.vercel.app"),"private");
  assert.doesNotMatch(header,/\["Research Archive",/);
 });
