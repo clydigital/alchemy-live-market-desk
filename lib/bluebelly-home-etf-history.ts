@@ -16,6 +16,14 @@ export const PREFERRED_US_ETFS=US_REPAIR_SYMBOLS.filter(s=>!REPAIR_EQUITIES.has(
 export const US_EQUITY_CANARY=["NVDA","AMD","AAPL","MSFT","TSLA","AVGO","MU","ORCL","CI","DELL","PWR","TTWO"] as const;
 // Existing public equity routes, not new requests or owner-specific symbols.
 export const PREFERRED_US_EQUITIES=["XOM","CVX","GRAB","BWXT","OKLO","SMR","ENPH","CRM","XYL","MOD","CEG","VST"] as const;
+// Existing public canaries with repeat successful completed-session recovery in
+// production on 29 Nov. Switch only their existing EXTRA_SPECS primary calls;
+// base-only instruments remain in bounded recovery. No new polling lane.
+export const PROMOTED_US_EQUITY_CANARIES=["AVGO","MU","ORCL","CI","DELL","PWR","TTWO"] as const;
+export function preferUsEquitySecondaryPrimary(symbol:string):boolean{
+ return (PREFERRED_US_EQUITIES as readonly string[]).includes(symbol)
+  ||(PROMOTED_US_EQUITY_CANARIES as readonly string[]).includes(symbol);
+}
 export const US_RECOVERY_BATCH_LIMIT=17;
 export function planUsRecovery(behind:ReadonlySet<string>):string[]{
  // Preserve existing missing-instrument priority; only spend unused slots on the pilot.

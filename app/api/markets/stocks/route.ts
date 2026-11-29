@@ -10,10 +10,14 @@ export const revalidate=300;
  */
 export async function GET(){
  let rows:Awaited<ReturnType<typeof getMarketMonitor>>["rows"]=[];
- try{rows=(await getMarketMonitor()).rows;}
+ let monitorUpdatedAt:string|null=null;
+ try{const monitor=await getMarketMonitor();rows=monitor.rows;monitorUpdatedAt=monitor.updatedAt;}
  catch(error){console.warn(JSON.stringify({event:"equity_coverage_source_unavailable",
   reason:error instanceof Error?error.message.slice(0,110):"UNAVAILABLE"}));}
- const projection=projectPublicEquityCoverage(rows);
+ const projection={...projectPublicEquityCoverage(rows),monitorUpdatedAt};
+ // Final receipt, after deduplication and admission; no individual prices,
+ // private memberships, or extra network requests.
+ console.info(JSON.stringify({event:"bb_equity_projection_health",monitorUpdatedAt,generatedAt:projection.generatedAt,coverage:projection.coverage,quality:projection.quality}));
  return Response.json(projection,{headers:{
   "Cache-Control":"public, max-age=0, s-maxage=300, stale-while-revalidate=300",
   "Access-Control-Allow-Origin":"https://clydigital.github.io",
