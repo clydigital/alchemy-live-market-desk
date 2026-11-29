@@ -78,3 +78,19 @@ test("shared breadth cache is session-keyed and research authorization remains o
  assert.match(reader,/cache:"no-store"/);
  assert.match(reader,/bluebelly_shared_breadth_session_health/);
 });
+
+test("breadth momentum requires actual sessions across Thanksgiving and rejects gaps",()=>{
+ const now=new Date("2026-11-29T00:00:00Z");
+ const dates=["2026-11-19","2026-11-20","2026-11-23","2026-11-24","2026-11-25","2026-11-27"];
+ const source={symbol:"S5FI",sourceName:"fixture",sourceUrl:"https://example.com",points:dates.map((date,i)=>({date,value:50+i}))};
+ const row=calculateBreadthRow("S5FI","50D",source,now);
+ assert.deepEqual([row.last,row.change,row.change3d,row.change5d],[55,1,3,5]);
+ const gap=calculateBreadthRow("S5FI","50D",{...source,points:source.points.filter(p=>p.date!=="2026-11-25")},now);
+ assert.deepEqual([gap.last,gap.change,gap.change3d,gap.change5d],[55,null,null,null]);
+ const lag=calculateBreadthRow("S5FI","50D",{...source,points:source.points.slice(0,-1),reportedChange5d:4},now);
+ assert.equal(lag.asOf,"2026-11-25");
+ assert.equal(lag.dataStatus,"UNAVAILABLE_OR_STALE");
+ assert.equal(lag.change5d,null);
+ const future=calculateBreadthRow("S5FI","50D",{...source,points:[...source.points,{date:"2026-11-30",value:99}]},now);
+ assert.equal(future.asOf,"2026-11-27");
+});

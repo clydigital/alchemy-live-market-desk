@@ -102,6 +102,9 @@ export function blueDeskHostAccess(pathname: string, host: string | null | undef
   if(hostname===BLUEBELLY_PRESENTATION_HOST &&
      pathname==="/api/markets/stocks")return "public";
 
+  // Market tools page enforces owner access for non-technical views.
+  if(hostname===BLUEBELLY_PRESENTATION_HOST && pathname==="/market-tools")return "public";
+
   // Narrow approved-owner enclave on the Bluebelly hostname. This is
   // NOT a public page: the normal middleware session+allowlist gate applies.
   // Only exact paths can be used; legacy operational owner routes and all
@@ -112,7 +115,7 @@ export function blueDeskHostAccess(pathname: string, host: string | null | undef
     "/auth/signout", "/api/owner/automated-report-pdf",
     // Native Bluebelly owner tools only; every path still requires a
     // valid Supabase session and the active user allowlist in middleware.
-    "/owner/editorial", "/owner/presenter", "/owner/research", "/owner/x-wire", "/market-tools",
+    "/owner/editorial", "/owner/presenter", "/owner/research", "/owner/x-wire",
     "/owner/presenter/editions",
     // Exactly scoped private report and research review readback paths.
     "/owner/daily-report", "/api/owner/macropulse-briefs",

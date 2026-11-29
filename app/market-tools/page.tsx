@@ -48,9 +48,10 @@ export default async function MarketToolsPage({searchParams}:{searchParams:Promi
   const ticker=typeof options.technical==="string"?options.technical.toUpperCase():"MAA";
   const session=await createSupabaseServerClient();
   const access=await authorizeVerifiedEventOwner({getUser:()=>session.auth.getUser(),readActiveAllowlist:email=>session.from("app_access_allowlist").select("email").eq("email",email).eq("active",true).maybeSingle()});
-  if(!access.ok)return <main className={styles.page}><div className={styles.shell}><h1>Owner access required</h1><Link href="/my-reports">Return to My Desk →</Link></div></main>;
-  let privateSymbols:PrivateSymbol[]=[],privateStatus="Private scope not checked";
-  if(scannerView){
+  const publicTechnical=scannerView||view==="technical";
+  if(!access.ok&&!publicTechnical)return <main className={styles.page}><div className={styles.shell}><h1>Owner access required</h1><Link href="/my-reports">Return to My Desk →</Link></div></main>;
+  let privateSymbols:PrivateSymbol[]=[],privateStatus="Public market coverage";
+  if(scannerView&&access.ok){
     // Never share or cache membership across owners; same verified session,
     // explicit owner filter and retired legacy-source fence as PowerStack.
     const identity=await session.auth.getUser();
@@ -76,8 +77,8 @@ export default async function MarketToolsPage({searchParams}:{searchParams:Promi
   const fourHScan=activeBatch?await readFourHWatch(new Date(),scanSymbols.slice((activeBatch-1)*6,activeBatch*6)):[];
   const fourHCells=Object.fromEntries(fourHScan.map(r=>[r.symbol,{status:r.status,asOf:r.asOf,cells:fourHBandCells(r)}]));
   const checkProviders=access.ok&&diagnosticsView&&options?.check==="providers";
-  const technical=access.ok&&view==="technical"&&options.technical&&!options.fourh?await readTechnicalSnapshot(ticker):null;
-  const fourH=access.ok&&view==="technical"&&typeof options.fourh==="string"?await readFourH(options.fourh):access.ok&&view==="technical"&&typeof options.technical==="string"?await readFourH(ticker):null;
+  const technical=view==="technical"&&options.technical&&!options.fourh?await readTechnicalSnapshot(ticker):null;
+  const fourH=view==="technical"&&typeof options.fourh==="string"?await readFourH(options.fourh):view==="technical"&&typeof options.technical==="string"?await readFourH(ticker):null;
   const [market, monitor, readiness, extendedHistory] = await Promise.all([
     relationshipView ? getMarketData().catch(() => null) : Promise.resolve(null),
     relationshipView||intakeView ? getMarketMonitor().catch(() => null) : Promise.resolve(null),
@@ -96,7 +97,7 @@ export default async function MarketToolsPage({searchParams}:{searchParams:Promi
       <section className={styles.hero}><div><p className={styles.eyebrow}>RESEARCH TOOLKIT / BLUEBELLY</p><h1>Market tools<span>.</span></h1><p className={styles.intro}>Focused owner-only utilities for source discovery, relationships, technical research, candidate intake and provider checks.</p></div><div className={styles.heroSide}>Owner research tools <small>Choose a focused view. Provider readiness and market observations are shown only where measured; no streaming quote claim.</small></div></section>
       </>:null}
       <nav aria-label="Private market tools views" className={view==="technical"||scannerView?styles.technicalViewNav:undefined} style={view==="technical"||scannerView?undefined:{display:"flex",flexWrap:"wrap",gap:10,marginBottom:24}}>
-        {([["sources","Source directory"],["relationships","Relationships"],["technical","Technical Watch"],["technical-scan","EMA Scanner"],["intake","Research intake"],["diagnostics","Provider diagnostics"]] as const).map(([id,label])=><Link key={id} href={id==="sources"?"/market-tools":"/market-tools?view="+id} aria-current={view===id?"page":undefined} className={styles.providerCheckLink} style={view===id?{outline:"2px solid currentColor"}:undefined}>{label}</Link>)}
+        {([["sources","Source directory"],["relationships","Relationships"],["technical","Technical Watch"],["technical-scan","EMA Scanner"],["intake","Research intake"],["diagnostics","Provider diagnostics"]] as const).filter(([id])=>access.ok||id==="technical"||id==="technical-scan").map(([id,label])=><Link key={id} href={id==="sources"?"/market-tools":"/market-tools?view="+id} aria-current={view===id?"page":undefined} className={styles.providerCheckLink} style={view===id?{outline:"2px solid currentColor"}:undefined}>{label}</Link>)}
       </nav>
       {view==="sources"?<section className={styles.workflow} aria-label="Canonical workspace shortcuts"><div><p className={styles.eyebrow}>ONE DATA SOURCE / FOCUSED WORKSPACES</p><h2>Find the right analytical view</h2><p>Markets owns observations; Research Library owns hypotheses and evidence; My Desk owns operational health. These private utilities reuse existing readers.</p></div><div className={styles.workflowActions}><Link href="/markets?mode=risk">Risk &amp; Positioning →</Link><Link href="/markets?mode=compare">Rotation &amp; breadth →</Link><Link href="/markets?mode=watch">Divergence Watch →</Link><Link id="ema-sd-levels" href="/market-tools?view=technical">Technical Watch →</Link><Link href="/owner/research">Research Library →</Link><Link href="/my-reports">My Desk / research health →</Link></div></section>:null}
       {diagnosticsView?<section className={styles.providerCheck} aria-label="Owner provider connection test">
