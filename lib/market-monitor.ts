@@ -1,5 +1,6 @@
 import {SCANNER_US_ETFS} from "./technical-scanner-etf-identities.ts";
 import { unstable_cache } from "next/cache";
+import {cacheMarketPayload} from "./market-payload-cache";
 import {expectedHomeEtfSession,fetchHomeEtfHistory,fetchUsRepairHistory,fetchUsEquityCanaryHistory,repairFailureCode,US_REPAIR_SYMBOLS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,preferUsEquitySecondaryPrimary,planUsRecovery,XL_FALLBACK_ETFS,type HomeEtf} from "./bluebelly-home-etf-history";
 import {ADDITIONAL_US_STOCKS,EUROPE_STOCKS,ASIA_STOCKS,findStockIdentity} from "./bluebelly-equity-universe";
 import {nasdaqCompletedSessionRange,admitNasdaqSessionDay} from "./bluebelly-nasdaq-session-range.ts";
@@ -545,7 +546,7 @@ const secondaryPrimarySpec=async(spec:ExtraSpec,options?:{revalidate:number;sign
   :await fetchUsRepairHistory(spec.providerSymbol,new Date(),signal,fetch,options?.revalidate??EXTRA_REVALIDATE);
  return {id:spec.id,symbol:spec.providerSymbol,label:spec.label,type:spec.type,benchmark:spec.benchmark??null,frequency:"daily",currency:"USD",...result};
 };
-const loadExtrasForSession = unstable_cache(async (session:string|null) => {
+const loadExtrasForSession = cacheMarketPayload(async (session:string|null) => {
   void session;
   const extraRows = await mapLimit(EXTRA_SPECS.filter(spec=>!EXPANDED_SYMBOLS.has(spec.providerSymbol)), 10, async (spec) => {
     try { return await secondaryPrimarySpec(spec); } catch { return null; }
@@ -612,12 +613,12 @@ const loadExtrasForSession = unstable_cache(async (session:string|null) => {
       : null)
     .catch(() => null);
   return [...extraRows, ...rateRows, ...creditRows, ...globalRateRows, moveRow].filter((row): row is RawSeries => Boolean(row));
-}, ["alchemy-market-monitor-extras-v15-proven-equity-primary"], { revalidate: EXTRA_REVALIDATE });
+}, "alchemy-market-monitor-extras-v16-packed", EXTRA_REVALIDATE);
 export const loadExtras=()=>loadExtrasForSession(expectedHomeEtfSession(new Date()));
 // Request-driven only: independent cache, six-hour per-symbol provider TTL,
 // hourly partial-cache retry, bounded concurrency and total batch budget.
 // No new cron, no repeated full extended-history acquisition.
-const loadExpandedEquities=unstable_cache(async(session:string|null):Promise<RawSeries[]>=>{
+const loadExpandedEquities=cacheMarketPayload(async(session:string|null):Promise<RawSeries[]>=>{
  void session;
  const budget=AbortSignal.timeout(30000);
  const rows=await mapLimit(EXPANDED_SPECS,8,async spec=>{
@@ -625,10 +626,10 @@ const loadExpandedEquities=unstable_cache(async(session:string|null):Promise<Raw
   try{return await secondaryPrimarySpec(spec,{revalidate:21600,signal:budget});}catch{return null;}
  });
  return rows.filter((row):row is RawSeries=>row!==null);
-},["bluebelly-expanded-daily-equities-v6-proven-equity-primary"],{revalidate:3600});
+},"bluebelly-expanded-daily-equities-v7-packed",3600);
 // Bounded existing-source repair only. A cached batch shares its budget across
 // requests and never invokes the whole equity roster or a separate scheduler.
-const loadTargetedUsRepair=unstable_cache(async(symbols:readonly string[],session:string)=>{
+const loadTargetedUsRepair=cacheMarketPayload(async(symbols:readonly string[],session:string)=>{
  const budget=AbortSignal.timeout(22000),now=new Date();
  if(expectedHomeEtfSession(now)!==session)return [];
  const rows=await mapLimit(symbols,6,async symbol=>{
@@ -651,8 +652,8 @@ const loadTargetedUsRepair=unstable_cache(async(symbols:readonly string[],sessio
  const dated=observations.map(r=>({symbol:r.symbol,day:new Date(r.points.at(-1)!.time*1000).toISOString().slice(0,10)}));
  console.info(JSON.stringify({event:"bb_us_repair_result",session,requested:symbols.length,recovered:dated.filter(r=>r.day===session),stillBehind:dated.filter(r=>r.day<session),failures}));
  return observations;
-},["bluebelly-targeted-us-repair-v6-proven-equity-primary"],{revalidate:3600});
-const loadEuropeEquities=unstable_cache(async():Promise<RawSeries[]>=>{
+},"bluebelly-targeted-us-repair-v7-packed",3600);
+const loadEuropeEquities=cacheMarketPayload(async():Promise<RawSeries[]>=>{
  const fetched=await mapLimit([...EUROPE_STOCKS,...ASIA_STOCKS],6,async (spec):Promise<RawSeries|null>=>{
   try{return await fetchEuropeanStockHistory(spec);}
   catch(error){
@@ -662,7 +663,7 @@ const loadEuropeEquities=unstable_cache(async():Promise<RawSeries[]>=>{
   }
  });
  return fetched.filter((row):row is RawSeries=>row!==null);
-},["bluebelly-local-daily-shares-v2"],{revalidate:60*60*6});
+},"bluebelly-local-daily-shares-v3-packed",60*60*6);
 
 export const loadCashAnchors = unstable_cache(async () => {
   const rows = await Promise.all([
@@ -1089,5 +1090,5 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
   };
 }
 
-const getMarketMonitorForSession = unstable_cache(loadMarketMonitor, ["alchemy-cross-asset-market-monitor-v16-proven-equity-primary"], { revalidate: 300 });
+const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v17-packed", 300);
 export const getMarketMonitor=()=>getMarketMonitorForSession(expectedHomeEtfSession(new Date()));
