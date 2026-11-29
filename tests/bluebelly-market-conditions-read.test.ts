@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {selectConditionRow,conditionIsCurrent,conditionHasLevel,conditionTreasuryRow} from "../lib/bluebelly-market-conditions-read.ts";
+import {selectConditionRow,conditionIsCurrent,conditionHasLevel,conditionTreasuryRow,conditionBrentFuturesRow,brentQuoteWithinWindow} from "../lib/bluebelly-market-conditions-read.ts";
 import type {PublicMarketObservation} from "../lib/blue-desk-public-markets.ts";
 const now=new Date("2026-11-28T04:48:00Z");
 const row=(id:string,type:PublicMarketObservation["type"],asOf:string,change:number|null=1):PublicMarketObservation=>({id,symbol:id.toUpperCase(),label:id,type,asOf,change,last:100,change3d:null,change5d:null,changeUnit:"%",frequency:"daily",sourceName:"test",sourceUrl:null});
@@ -24,4 +24,25 @@ test("existing Treasury ledger supplies a measured nominal yield even without th
  assert.equal(r?.asOf,"2026-11-27");assert.equal(r?.changeUnit,"bp");
  assert.equal(selectConditionRow([r!],"bonds",now),r);
  assert.equal(conditionTreasuryRow([]),null);
+});
+
+test("Brent futures quote is exact identity, timestamp and prior close; never spot",()=>{
+ const now=new Date("2026-11-29T16:30:00Z");
+ const stamp=Date.parse("2026-11-27T20:30:00Z")/1000;
+ const payload=(patch:Record<string,unknown>={})=>({chart:{error:null,result:[{meta:{symbol:"BZ=F",instrumentType:"FUTURE",currency:"USD",regularMarketPrice:92,regularMarketTime:stamp,chartPreviousClose:90,...patch}}]}});
+ const future=conditionBrentFuturesRow(payload(),now)!;
+ assert.equal(future.id,"brent-futures");assert.equal(future.last,92);
+ assert.ok(Math.abs(future.change!-100*(92/90-1))<1e-8);
+ assert.equal(future.asOf,"2026-11-27T20:30:00.000Z");
+ assert.equal(conditionBrentFuturesRow(payload({symbol:"CL=F"}),now),null);
+ assert.equal(conditionBrentFuturesRow(payload({instrumentType:"ETF"}),now),null);
+ assert.equal(conditionBrentFuturesRow(payload({currency:"EUR"}),now),null);
+ assert.equal(conditionBrentFuturesRow(payload({regularMarketTime:+now/1000+60}),now),null);
+ assert.equal(conditionBrentFuturesRow(payload({chartPreviousClose:null}),now)?.change,null);
+ assert.equal(conditionBrentFuturesRow(payload({previousClose:91}),now)?.change,null);
+ const spot=row("brent","Energy","2026-11-27");
+ assert.equal(selectConditionRow([spot,future],"energy",now),future);
+ assert.equal(brentQuoteWithinWindow(future.asOf!,now),true);
+ assert.equal(brentQuoteWithinWindow(future.asOf!,new Date("2026-11-30T08:00:00Z")),false);
+ assert.equal(selectConditionRow([spot,future],"energy",new Date("2026-11-30T08:00:00Z")),spot);
 });
