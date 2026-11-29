@@ -1,4 +1,6 @@
 import type { PublicMarketObservation } from "./blue-desk-public-markets";
+import {expectedHomeEtfSession} from "./bluebelly-home-etf-history.ts";
+import {scheduledUsEquityCloseHourET} from "./bluebelly-us-equity-trading-calendar.ts";
 
 // Source-reviewed 30 October 2026 end-of-session baseline; never substitute
 // these values for a newer session or present them without their source date.
@@ -96,27 +98,39 @@ export function calculateBreadthRow(
   source: BreadthSeries | undefined,
   now = new Date(),
 ): PublicMarketObservation {
+  const expected=expectedHomeEtfSession(now);
   const pts = [...(source?.points ?? [])]
-    .filter(p=>/^20\d{2}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.value) && p.value>=0 && p.value<=100)
+    .filter(p=>Boolean(expected)&&p.date<=expected!&&scheduledUsEquityCloseHourET(p.date)!==null && Number.isFinite(p.value) && p.value>=0 && p.value<=100)
     .sort((a,b)=>a.date.localeCompare(b.date));
   const unique = pts.filter((p,i)=>i===0 || p.date!==pts[i-1].date);
   const last = unique.at(-1);
   const sourceEligible = Boolean(last && sourceDateFresh(last.date,now));
+  // A source-dated level may have a publication lag, but its momentum must
+  // span actual adjacent scheduled sessions, including exchange holidays.
   const change = (sessions: number) => {
-    const earlier = unique.at(-(sessions + 1));
-    return sourceEligible && earlier && last ? Number((last.value - earlier.value).toFixed(2)) : null;
+    if(!sourceEligible||!last||last.date!==expected)return null;
+    let index=unique.length-1;
+    let day=Date.parse(last.date+"T00:00:00Z");
+    for(let n=0;n<sessions;){
+      day-=86400000;
+      const prior=new Date(day).toISOString().slice(0,10);
+      if(scheduledUsEquityCloseHourET(prior)===null)continue;
+      if(unique[--index]?.date!==prior)return null;
+      n++;
+    }
+    return Number((last.value-unique[index].value).toFixed(2));
   };
   return {
     id:"breadth:"+symbol, symbol, label, type:"Breadth",
     last:sourceEligible ? last!.value : null,
     change:change(1), change3d:change(3),
-    change5d:change(5) ?? (sourceEligible && source?.reportedChange5d!==undefined
+    change5d:change(5) ?? (sourceEligible && last?.date===expected && source?.reportedChange5d!==undefined
       && Number.isFinite(source.reportedChange5d) ? source.reportedChange5d : null),
     changeUnit:"pp", frequency:"daily",
     asOf:last?.date ?? null,
     sourceName:source?.sourceName || "Breadth provider unavailable",
     sourceUrl:source?.sourceUrl || "https://www.tradingview.com/chart/?symbol=INDEX%3A"+symbol,
-    dataStatus:sourceEligible?"SOURCE_DATED_SECONDARY":"UNAVAILABLE_OR_STALE",
+    dataStatus:sourceEligible&&last?.date===expected?"SOURCE_DATED_SECONDARY":"UNAVAILABLE_OR_STALE",
   };
 }
 
