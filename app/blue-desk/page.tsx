@@ -9,14 +9,13 @@ import InvestorMindsetBoard from "@/components/blue-desk/InvestorMindsetBoard";
 import {buildMarketDivergenceWatch} from "@/lib/bluebelly-market-divergence-watch";
 import {buildMarketCompassSummary} from "@/lib/bluebelly-market-compass";
 import {buildInvestorMindsetSnapshot} from "@/lib/bluebelly-investor-mindset";
-import {projectInvestorAssessment} from "@/lib/bluebelly-investor-assessment";
 import {buildInvestorResearchThemes} from "@/lib/bluebelly-investor-mindset";
-import {getInvestorReviewReceipt} from "@/lib/bluebelly-investor-review-receipt";
-import {getDossierV2PresentationSelection} from "@/lib/dossier-v2/presentation-reader";
 import {getSourceDatedBreadth} from "@/lib/bluebelly-breadth-reader";
 import {calculateBreadthRow} from "@/lib/bluebelly-breadth-dated";
 import {readPublicUsJobs} from "@/lib/bluebelly-us-jobs-reader";
 import {getBluebellyAbsorptionHealth} from "@/lib/bluebelly-absorption-health";
+import {readTreasuryLedger} from "@/lib/treasury-ledger-reader";
+import {conditionTreasuryRow} from "@/lib/bluebelly-market-conditions-read";
 import CurrentMarketUpdates from "@/components/blue-desk/CurrentMarketUpdates";
 import DecisionBrief from "@/components/blue-desk/DecisionBrief";
 import ProgressiveTodayReader from "@/components/blue-desk/ProgressiveTodayReader";
@@ -32,6 +31,8 @@ import RadarSweep from "@/components/blue-desk/RadarSweep";
 import RadarIntelligenceShell, {RadarIntelligenceTrigger} from "@/components/blue-desk/HomeRadarIntelligence";
 import {projectHomeRadar} from "@/lib/bluebelly-home-radar-intelligence";
 import {getOwnerCreatorSignalDigest} from "@/lib/bluebelly-creator-signals-server";
+import {getPrivateReviewedCreatorArguments} from "@/lib/bluebelly-private-creator-reviews";
+import {getRadarResearchLeads} from "@/lib/bluebelly-radar-research-leads-server";
 import BluebellyNewsfront from "@/components/blue-desk/BluebellyNewsfront";
 import EditorialStoryArt from "@/components/blue-desk/EditorialStoryArt";
 import { EntityMark, ScopeStrip } from "@/components/blue-desk/EntityIdentity";
@@ -97,27 +98,29 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
   const now = new Date();
   const host = (await headers()).get("host");
   const publicHost = isBlueDeskPublicReaderHost(host);
-  const [macro, earnings, monitor, verifiedMotions, observations, theses, originalPress, digestBriefs, breadthFeed, jobs, dossierSelection] = await Promise.all([
+  const radarNewsReads={motion:true,originalPress:true,officialMacro:true};
+  const [macro, earnings, monitor, verifiedMotions, observations, theses, originalPress, digestBriefs, breadthFeed, jobs, treasuryLedger, absorptionHealth, qqqPosition] = await Promise.all([
     getEconomicCalendar().catch(() => []),
     getForwardEarningsEvents({ now }).catch(() => ({
       events: [], coverage: "unavailable" as const, warning: "Earnings source unavailable",
     })),
     getMarketMonitor().catch(() => null),
-    getCurrentVerifiedMarketMotion({ limit: 36 }).catch(() => []),
+    getCurrentVerifiedMarketMotion({ limit: 36 }).catch(() => {radarNewsReads.motion=false;return [];}),
     getPublicSourceObservations(now,12).catch(() => []),
     getPublicThesisLedger(now,24).catch(() => []),
     // Both sources are already original-source qualified; the new second
     // arm is READ-ONLY completed macro actuals, not research drafts.
     Promise.all([
-      getOriginalPressNews(now,18,7).catch(()=>[]),
-      getCompletedOfficialMacroNews(now,18,7).catch(()=>[]),
+      getOriginalPressNews(now,18,7).catch(()=>{radarNewsReads.originalPress=false;return [];}),
+      getCompletedOfficialMacroNews(now,18,7).catch(()=>{radarNewsReads.officialMacro=false;return [];}),
     ]).then(([press,macroActuals])=>[...press,...macroActuals]),
     getPublishedMacroPulseBriefs(2).catch(() => []),
     getSourceDatedBreadth(true).catch(() => ({series:[],retrievalStatus:"fallback" as const})),
     readPublicUsJobs().catch(() => null),
-    publicHost?getDossierV2PresentationSelection().catch(()=>null):Promise.resolve(null),
+    readTreasuryLedger(), // same cached ledger already consumed by the market monitor
+    getBluebellyAbsorptionHealth(now),
+    publicHost?readQqqPositioning():Promise.resolve({rows:[],checkedAt:now.toISOString()}),
   ]);
-  const [absorptionHealth,qqqPosition] = await Promise.all([getBluebellyAbsorptionHealth(now),publicHost?readQqqPositioning():Promise.resolve({rows:[],checkedAt:now.toISOString()})]);
   const motionNews = selectVerifiedNewsBriefs(verifiedMotions, now, 18);
   const recentNews = combineQualifiedNews(motionNews,originalPress,18);
   const verifiedNews = recentNews.filter(n=>Date.parse(n.occurredAt)<=+now && +now-Date.parse(n.occurredAt)<=48*3600000);
@@ -143,24 +146,30 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
   const upcoming = upcoming7d.length ? upcoming7d : upcomingFallback;
   // Reuse the existing source-dated monitor; no new provider call or inferred prices.
   const marketRows=publicMarketObservations(monitor?.rows||[],"all");
+  const ledgerCondition=conditionTreasuryRow(treasuryLedger);
+  const conditionRows=ledgerCondition?[...marketRows,ledgerCondition]:marketRows;
   const marketComparisons=buildMarketDivergenceWatch(marketRows,"1D");
   // The private transcript reader enforces current Supabase owner session +
   // allowlist before returning ANY creator data. Public visitors get no digest.
   const creatorRadarRead=publicHost
-    ?await getOwnerCreatorSignalDigest(now).catch(()=>({status:"unavailable" as const,digest:null}))
+    ?await getOwnerCreatorSignalDigest(now).catch(()=>null)
     :null;
+  // Fail closed if the owner-gated digest reader itself throws. Its non-unauthorised
+  // results are returned only after the session and active allowlist check.
+  const radarOwner=creatorRadarRead!==null&&creatorRadarRead.status!=="unauthorised";
+  const radarReviews=radarOwner?await getPrivateReviewedCreatorArguments(now,3,true).catch(()=>[]):[];
+  const radarVerifiedCount=recentNews.filter(n=>n.verification==="SOURCE_VERIFIED"&&Date.parse(n.occurredAt)<=+now&&+now-Date.parse(n.occurredAt)<=86400000).length;
+  const radarLeadRead=radarOwner&&radarVerifiedCount<3?await getRadarResearchLeads(now).then(rows=>({rows,status:"readable" as const})).catch(()=>({rows:[],status:"unavailable" as const})):null;
   const radarIntel=publicHost?projectHomeRadar({
     now,news:recentNews,market:marketRows,divergences:marketComparisons,
     creatorDigest:creatorRadarRead?.digest??null,
-    creatorIsAuthorised:Boolean(creatorRadarRead&&creatorRadarRead.status!=="unauthorised"),
+    creatorIsAuthorised:radarOwner,reviewedCreatorReceipts:radarReviews,researchLeads:radarLeadRead?.rows??[],
   }):null;
   const compare=buildCompareResearch([...(monitor?.rows??[]),...(monitor?.divergenceRows??[])],[...marketRows,...compareBreadthObservations(breadthFeed.series,now)],now,breadthFeed.series);
   const divergenceRadar=compare.radar;
   const marketCompass=buildMarketCompassSummary(marketComparisons,now);
   const investorMindset=buildInvestorMindsetSnapshot(marketRows,marketComparisons,marketCompass,verifiedNews,now);
-  const investorAssessment=projectInvestorAssessment(dossierSelection,now);
   const investorThemes=buildInvestorResearchThemes(recentNews,observations,now);
-  const investorReceipt=await getInvestorReviewReceipt(dossierSelection?.latestDossierId??null,now).catch(()=>null);
   const breadth50=calculateBreadthRow("S5FI","S&P 500 above 50-day MA",breadthFeed.series.find(s=>s.symbol==="S5FI"),now);
   const marketTypes=["Major Index","Rates","FX","Energy","Metal","AI / Semis"] as const;
   // A stored last price is not a fresh quote. Allow a weekend/holiday window,
@@ -181,7 +190,7 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
       {!publicHost?<AbsorptionHealth health={absorptionHealth}/>:null}
       <div className={styles.content}>
         {publicHost?<section className={marketHome.terminal} data-home-market-first="source-dated-terminal" aria-label="Bluebelly market overview">
-          <RadarIntelligenceShell read={radarIntel!}>
+          <RadarIntelligenceShell read={radarIntel!} sourceHealth={{newsReads:radarNewsReads,researchLeadStatus:radarLeadRead?.status??null,marketReadable:monitor!==null,creatorStatus:creatorRadarRead?.status??"unauthorised",creatorGeneratedAt:creatorRadarRead?.digest?.generatedAt??null,latestNewsAt:recentNews[0]?.occurredAt??null,latestMarketAt:marketRows.filter(r=>r.frequency==="daily"&&r.asOf&&r.dataStatus!=="UNAVAILABLE_OR_STALE").map(r=>r.asOf!).sort().at(-1)??null}}>
           <header className={marketHome.hero} data-v7-graphical-hero="source-dated">
             <div className={marketHome.heroCopy}>
               <p className={marketHome.eyebrow}><span className={marketHome.heroSignal} aria-hidden="true"/> SOURCE-DATED MARKET TERMINAL</p>
@@ -209,8 +218,8 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
            <RegimeCompareEvidence compare={compare} host={host} compact/>
           <p className={styles.subtle}><Link href="/markets?mode=risk#institutional-risk-heading">Risk &amp; positioning · implied VaR and policy watch →</Link> · Risk magnitude, not a directional forecast.</p>
           <Link href="/creator-intelligence">Open CREATOR INTEL →</Link>
-          <InvestorMindsetBoard snapshot={investorMindset} assessment={investorAssessment} host={host} themes={investorThemes} receipt={investorReceipt}/>
-           <MarketConditionsBoard market={marketRows} breadth={breadth50} jobs={jobs}
+          <InvestorMindsetBoard snapshot={investorMindset} host={host} themes={investorThemes}/>
+           <MarketConditionsBoard market={conditionRows} breadth={breadth50} jobs={jobs}
             health={absorptionHealth} now={now} host={host}/>
           <div className={marketHome.overview}>
             <section className={`${marketHome.panel} ${marketHome.snapshot}`} aria-labelledby="market-snapshot-title" data-v7-market-tiles="source-dated">
