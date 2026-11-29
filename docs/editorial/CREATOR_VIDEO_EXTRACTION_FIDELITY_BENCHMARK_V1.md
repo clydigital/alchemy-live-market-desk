@@ -59,3 +59,24 @@ These are seed checklists, not exhaustive gold standards; recheck original capti
 ## Downstream safety
 
 Keep summaries useful as private attributed research leads. Independently confirm material market/company claims against original filings, official sources or qualified BB observations before creating verified evidence. Cross-checking a reported price does not verify causal interpretation. Never label a summary a transcript, never fabricate a caption, never count it as reviewed-transcript sentiment or Market Motion coverage. Preserve exact video ID, access status, original clocks, provenance, remaining gaps and retrieval retry. Use existing Notion research delivery and authorized Supabase fallback; no automatic duplicate store.
+
+## Manual benchmark runner and recovery priorities
+
+Run from an authorised private checkout with existing installed dependencies. Dry run (no provider call):
+
+    node --experimental-strip-types scripts/benchmark-creator-video-extraction.ts X6dNUHT552E baseline <configured-model> /private/path/baseline.json
+
+Only after verifying included quota, use the same command with `--execute` and `GEMINI_BENCHMARK_INCLUDED_QUOTA_CONFIRMED=1` in the environment. Use a fresh private output path and the existing Gemini server credential; never paste it into the command or chat. Repeat with candidate only after a valid baseline, same model and video. No retries inside the runner. Receipts are UNSCORED until independently adjudicated; a structurally valid mock is not an actual video test. Do not commit raw model outputs. The exported production transport is unchanged; the manual runner reuses it. If the first short video is inaccessible, stop the benchmark and diagnose the provider before escalating to the other two.
+
+### Observed reliability baseline — 30 Nov 2026 audit
+
+Retained failed Gemini rows: 109 (39 timeout, 25 HTTP 429, 20 HTTP 400, 16 HTTP 503, eight unspecified HTTP status, one HTTP 403). Two summary-only status rows have no analysis payload; they are not valid successes. 100 failed-status rows now contain transcripts, so reuse ready content. These are row states, not request-level totals or provider availability probabilities. Recent saved receipts also show rate-limited Supadata, payment-blocked TranscriptAPI and unconfigured Chrome; some Supadata calls succeeded. No actual independent Gemini baseline/candidate output yet.
+
+### Proposed next repairs (not enabled by this pilot)
+
+1. Provider compatibility: on a short public video isolate request-format/model/media incompatibility from 429 quota and transient 503. Use official provider documentation and an allowed included-quota probe; do not guess why 400 occurred.
+2. Failure-aware routing: respect Retry-After, avoid payment/auth/configuration failures until a real config or quota change, cap expensive rescue attempts and defer when execution headroom cannot support the call. Do not disable legitimate transcript recovery permanently or loosen eligibility. Reuse existing lease/queue; no second worker.
+3. Check cache by exact video ID, then native/authorised caption and browser routes. Enable browser operator only after runtime configuration and actual readback. Keep priority slots for StockedUp, Wall Street Truthbombs and FXEvolution; do not expand creator roster or quota.
+4. Route successful, accessible, structured summary claims into private attributed research leads; cross-check primary data before verified evidence admission. Preserve summary provenance and do not count it as recovered transcript or a verified sentiment vote. For chart-only insights record readable source date, instrument, axis and chart context; uncertain values are unknown.
+5. Focus independent checks on incremental high-impact facts and disagreements, not all 50 potential claims. Deduplicate cross-creator topics; one checked fact can support several hypotheses. Record unresolved conditions and recheck only when a material new event or actual transcript arrives.
+6. Track discovery, real transcript acquisition, usable summary payload, primary-source verification and Notion delivery independently; report fresh coverage and failure reasons. No successful status without payload/readback. Measure useful verified leads per included credit and elapsed time. Do not treat historical payload gaps as current success.
