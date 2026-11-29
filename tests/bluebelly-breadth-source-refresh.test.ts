@@ -107,6 +107,10 @@ test("public heatmap fallback is rounded, source-specific, session-valid and hom
  assert.equal(calculateBreadthRow("S5FI","50D",source,now).change5d,null);
  const home=calculateHomeBreadthRow(source,now);
  assert.equal(home.last,63.3);assert.equal(home.change5d,14);
+ const partial={...source!,sourceUrl:"https://www.investing.com/indices/example",sourceName:"different index",publicHeatmapChange5d:undefined,points:[{date:"2026-11-25",value:58},{date,value:64.1}]};
+ const recovered=calculateHomeBreadthRow(partial,now,source);
+ assert.equal(recovered.last,63.3);assert.equal(recovered.change5d,14);assert.equal(recovered.sourceUrl,source!.sourceUrl);
+ assert.equal(calculateHomeBreadthRow({...partial,publicHeatmapChange5d:14},now).change5d,null);
  assert.match(home.sourceName,/approximate 5D/);
  assert.equal(calculateHomeBreadthRow({...source!,reportedChange5d:14.17},now).change5d,14.17);
  assert.equal(parsePublicSp500Heatmap5d(heat,date,64.3,now),null);
