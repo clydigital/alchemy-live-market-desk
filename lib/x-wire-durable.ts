@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient } from "./supabase/admin.ts";
 import { X_CORE_ROSTER, X_SWEEP_DEFAULTS, isExcludedXWireHandle, normaliseXPostUrl, xSourceHealth, type XAccountAttempt } from "./x-sweep-core.ts";
-import { X_WIRE_PROVIDER_PAGE_SIZE, parseFxTimeline, xWireRequestWindow, xWireRecoveryAnchor, xWireNeedsRetry, xWireSearchFallbackUrl, xWireAcquisitionPriority, xWireLiveFreshnessHours, type FxPage } from "./x-wire-pagination.ts";
+import { X_WIRE_PROVIDER_PAGE_SIZE, parseFxTimeline, xWireRequestWindow, xWireRecoveryAnchor, xWireNeedsRetry, xWireSearchFallbackUrl, xWireAcquisitionPriority, xWireLiveFreshnessHours, xWireCompletionCheckpoint, type FxPage } from "./x-wire-pagination.ts";
 import type { XWirePost } from "./x-wire-provider.ts";
 import { permitsXResearch,xWireSourcePolicy } from "./x-wire-source-policy.ts";
 import { readXWireResearchPool } from "./x-wire-research-pool.ts";
@@ -206,11 +206,15 @@ async function scanOne(db:Db,handle:string, now:string,fetchImpl:typeof fetch,
       // A missing cursor on a full page is ambiguous, never a completed checkpoint.
       if(!next && parsed.total>=requestedPageSize && !parsed.reachedWindowStart)throw new Error("Full page without continuation cursor");
       if(complete){
+        // A resumed continuation can exhaust the old timeline without ever
+        // visiting the new head. Preserve the verified historical checkpoint
+        // and make the next existing due-only slot check the fresh head.
+        const completedAt=xWireCompletionCheckpoint(now,window,claim.checkpoint_at,X_SWEEP_DEFAULTS.lookbackHours);
         await finish(db,handle,token,{...completeGapMarker,
-          health:parsed.malformed||unresolvedGap?"partial":"healthy",
-          last_error:unresolvedGap?"Unrecovered historical coverage gap":parsed.malformed?parsed.malformed+" untrusted row(s) withheld":null,
-          last_fetched:fetched,last_completed_at:now,window_start_at:null,page_cursor:null,
-          next_attempt_at:plus(now,30),last_observed_post_at:latest?new Date(latest).toISOString():null});
+          health:window.resumed||parsed.malformed||unresolvedGap?"partial":"healthy",
+          last_error:window.resumed?"Continuation completed; fresh head pending":unresolvedGap?"Unrecovered historical coverage gap":parsed.malformed?parsed.malformed+" untrusted row(s) withheld":null,
+          last_fetched:fetched,last_completed_at:completedAt,window_start_at:null,page_cursor:null,
+          next_attempt_at:plus(now,window.resumed?5:30),last_observed_post_at:latest?new Date(latest).toISOString():null});
         return;
       }
       const {data:saved,error:saveErr}=await db.from("x_wire_accounts").update({
