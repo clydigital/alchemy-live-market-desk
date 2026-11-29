@@ -11,6 +11,7 @@ import {setTimeout as sleep} from "node:timers/promises";
 import {resolve} from "node:path";
 import {tmpdir} from "node:os";
 import {checkV7PointerInteraction} from "./bluebelly-v7-pointer-cdp-smoke.mjs";
+import {verifyConditionDelivery} from "./bluebelly-condition-delivery-check.mjs";
 
 const BACKEND=3181, PUBLIC=3182;
 const deadline=Date.now()+300000;
@@ -213,6 +214,7 @@ try{
   const view=await waitResponse(path);
   assertHtml(view.html,marker);
   if(id==="market-home"){
+   console.log("Condition delivery receipt "+JSON.stringify(verifyConditionDelivery(view.html)));
    assertHtml(view.html,'data-home-editorial-reader="legacy-on-demand"','data-home-detailed-brief="on-demand"',
     'data-bluebelly-layout="v7-command"','aria-label="Bluebelly command navigation"');
   }
