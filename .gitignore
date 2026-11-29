@@ -8,3 +8,6 @@ node_modules
 .gemini/
 # GitHub App credentials
 gha-creds-*.json
+# Playwright local test outputs
+/playwright-report/
+/test-results/
