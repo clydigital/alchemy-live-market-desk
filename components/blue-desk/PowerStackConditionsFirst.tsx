@@ -46,7 +46,7 @@ export default function PowerStackConditionsFirst({edition,error}:{edition:unkno
   </details>})}
   <h3>Other analyst levels and views</h3>
   <p>Attributed observations and source dates; price levels without an exact source are unavailable, not inferred.</p>
-  {analysts.map((a,i)=><div key={i} style={detailStyle}><strong>{str(a.source)} · {str(a.asset)}</strong><p>{str(a.date)} · {str(a.status)}</p>{a.level!=null?<p>Level: {Array.isArray(a.level)?a.level.map(n=>fmt(n)).join(" / "):fmt(a.level)}</p>:<p>Numeric level not recovered.</p>}<p>{str(a.view)}</p>{link(a.video)?<a href={link(a.video)} target="_blank" rel="noreferrer">Original video</a>:null}</div>)}
+  {analysts.map((a,i)=><div key={i} style={detailStyle}><strong>{str(a.source)} · {str(a.asset)}</strong><p>{str(a.date)}{typeof a.timecode==="string"?` · ${a.timecode}`:""} · {str(a.status)}</p>{a.level!=null?<p>Level: {Array.isArray(a.level)?a.level.map(n=>fmt(n)).join(" / "):fmt(a.level)}</p>:<p>Numeric level not recovered.</p>}<p>{str(a.view)}</p>{link(a.video)?<a href={link(a.video)} target="_blank" rel="noreferrer">Original video</a>:null}</div>)}
   <small>Completed D/W/M candles retain their own dates. Missing observations stay missing. No investment decisions require alignment between these measurements.</small>
  </section>
 }
