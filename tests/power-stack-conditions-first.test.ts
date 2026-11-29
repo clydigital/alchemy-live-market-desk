@@ -19,3 +19,14 @@ test("dated conditions survive independently of interpretation or EMA state",()=
  assert.match(panel,/Prior|Previous/);
  assert.match(panel,/No mandatory EMA or framework pass/);
 });
+
+test("research snapshot and shared tape remain separately dated with visible gaps",()=>{
+ assert.match(page,/sharedQuotes=\{Object\.fromEntries\(Array\.from\(latestQuotes/);
+ assert.match(panel,/Older than research snapshot/);
+ assert.match(panel,/Not used to reprice the dated EMA or valuation snapshot/);
+ assert.match(panel,/Unavailable periods:/);
+ assert.match(panel,/distanceToLowerPct/);
+ assert.match(panel,/ps-stock-index/);
+ assert.match(panel,/ps-analyst-levels/);
+ assert.doesNotMatch(panel,/open=\{\(num\(plan\.rank\)/);
+});
