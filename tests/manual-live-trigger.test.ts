@@ -226,3 +226,22 @@ test("the production route and workflow keep the canonical handlers and OIDC bou
   assert.doesNotMatch(workflow, /RESEARCH_UPDATE_TOKEN/);
   assert.doesNotMatch(workflow, /CRON_SECRET/);
 });
+
+test("manual X Wire recovery is authenticated and isolated from canonical research", async () => {
+ const body={slot:"morning",stage:"x_wire_retry",retryKey:"x-wire-test-1"};
+ let attempts=0;
+ const forbidden=async()=>{throw Error("Unrelated research handler invoked");};
+ const deps={authorize:authorized,cronSecret:()=>"internal-cron-secret",logger:()=>undefined,
+  acquisition:forbidden,intelligence:forbidden,maintenance:forbidden,
+  xWireRetry:async()=>{attempts++;return Response.json({status:"checked",attempted:1});}};
+ assert.equal((await handleManualLiveTriggerWithDependencies(request(body),deps)).status,200);
+ assert.equal((await handleManualLiveTriggerWithDependencies(request({...body,retryKey:"github-scheduled"}),deps)).status,400);
+ assert.equal((await handleManualLiveTriggerWithDependencies(request(body),{...deps,authorize:async()=>({authorized:false as const})})).status,401);
+ assert.equal(attempts,1);
+ const route=readFileSync(new URL("../app/api/admin/research/run/route.ts",import.meta.url),"utf8");
+ assert.match(route,/getXWireDurable\(\{retryOnly:true\}\)/);
+ assert.match(route,/scheduledSourceOnlyEnabled\(process\.env\)/);
+ const workflow=readFileSync(new URL("../.github/workflows/run-live-research.yml",import.meta.url),"utf8");
+ assert.match(workflow,/github\.event_name == 'workflow_dispatch' && env\.MODE == 'x_wire_retry'/);
+ assert.match(workflow,/stage:"x_wire_retry"/);
+});
