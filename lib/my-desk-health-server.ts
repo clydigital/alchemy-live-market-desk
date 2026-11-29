@@ -1,3 +1,4 @@
+import {reportedAcquisitionFreshness,countBlockedAcquisitionChecks} from "./bluebelly-source-only-research.ts";
 import "server-only";
 import {createSupabaseAdminClient} from "./supabase/admin.ts";
 import {X_CORE_ROSTER} from "./x-sweep-core.ts";
@@ -61,17 +62,18 @@ async function creators(db:DB,now:Date){
 }
 async function sourceRun(db:DB,now:Date){
  const [last,success]=await Promise.all([
- db.from("research_runs").select("started_at,completed_at,status,required_sources_complete,evidence_gate_passed,freshness_gate_passed,videos_found,transcripts_ready,updates_published,evidence_added").in("schedule_slot",["morning","evening"]).order("started_at",{ascending:false,nullsFirst:false}).limit(1),
+ db.from("research_runs").select("started_at,completed_at,status,required_sources_complete,evidence_gate_passed,freshness_gate_passed,videos_found,transcripts_ready,updates_published,evidence_added,warnings,source_checks,macro_capture_status").in("schedule_slot",["morning","evening"]).order("started_at",{ascending:false,nullsFirst:false}).limit(1),
  db.from("research_runs").select("completed_at").in("schedule_slot",["morning","evening"]).eq("status","completed").not("completed_at","is",null).order("completed_at",{ascending:false}).limit(1)]);
  if(last.error||success.error)throw Error("run read failed");
  const r=last.data?.[0],at=success.data?.[0]?.completed_at??null;
  const gate=(value:boolean|null|undefined)=>value===true?"passed":value===false?"not passed":"unverified";
- const failedGates=r?[r.required_sources_complete===false?"required sources":null,r.evidence_gate_passed===false?"evidence":null,r.freshness_gate_passed===false?"freshness":null].filter(Boolean):[];
+ const assessed=reportedAcquisitionFreshness(r),blocked=countBlockedAcquisitionChecks(r?.source_checks);
+ const failedGates=r?[r.required_sources_complete===false?"required sources":null,r.evidence_gate_passed===false?"evidence":null,assessed===false?"freshness":null].filter(Boolean):[];
  return lane("Scheduled source acquisition",{attempt:r?.started_at??null,success:at,execution:r?.status??"Unknown",
  coverage:r?String(r.videos_found??0)+" video discoveries; "+String(r.transcripts_ready??0)+" transcripts; "+String(r.evidence_added??0)+" reported evidence additions in latest acquisition receipt":"Unverified",
- coverageComplete:null,fresh:r?.freshness_gate_passed===false?false:fresh(at,now,24),failed:r?.status==="failed"||r?.status==="blocked",partial:failedGates.length>0,
- failure:failedGates.length?"Gate not passed: "+failedGates.join(", "):"Not established",
- gaps:"Required sources "+gate(r?.required_sources_complete)+" · evidence "+gate(r?.evidence_gate_passed)+" · freshness "+gate(r?.freshness_gate_passed)+". Source-only completion is not digestion, publication or full creator coverage"});
+ coverageComplete:null,fresh:assessed===false?false:assessed===null?null:fresh(at,now,24),failed:r?.status==="failed"||r?.status==="blocked",partial:failedGates.length>0||(blocked??0)>0||r?.macro_capture_status==="failed"||r?.macro_capture_status==="partial",
+ failure:failedGates.length?"Gate not passed: "+failedGates.join(", "):(blocked??0)>0?`${blocked} acquisition checks blocked, failed or unavailable`:r?.macro_capture_status==="failed"||r?.macro_capture_status==="partial"?"Macro capture "+r.macro_capture_status:"Not established",
+ gaps:"Required sources "+gate(r?.required_sources_complete)+" · evidence "+gate(r?.evidence_gate_passed)+" · freshness "+gate(assessed)+" · macro capture "+(r?.macro_capture_status??"unverified")+". Source-only completion is not digestion, publication or full creator coverage"});
 }
 async function macro(db:DB){
  const {data,error}=await db.from("blue_desk_macropulse_briefs").select("received_at,published_at,status").order("received_at",{ascending:false}).limit(1);

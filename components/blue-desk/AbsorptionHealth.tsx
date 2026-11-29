@@ -34,8 +34,9 @@ export default function AbsorptionHealth({health}:{health:BluebellyAbsorptionHea
       </div>
       <div className={s.healthReadout} data-absorption-stage="scheduled-research">
         <div className={s.healthLabels}><span>Scheduled acquisition and verification</span><strong>{health.latestScheduledStatus??"Unverified"}</strong></div>
-        <p className={s.note}>Latest scheduled run: {timestamp(health.latestScheduledAt)}. Required source gate: {gate(health.latestSourceGate)} · Evidence gate: {gate(health.latestEvidenceGate)} · Freshness gate: {gate(health.latestFreshnessGate)}.</p>
-        <p className={s.note}>{health.scheduledEvidence7d.toLocaleString("en-GB")} reported evidence additions in completed scheduled runs · 7d. {health.failedFreshnessRuns7d} completed runs did not pass the freshness gate. Completion alone does not mean verification or digestion succeeded.</p>
+        <p className={s.note}>Latest scheduled run: {timestamp(health.latestScheduledAt)}. Required source gate: {gate(health.latestSourceGate)} · Evidence gate: {gate(health.latestEvidenceGate)} · Freshness gate: {health.latestSourceOnly&&health.latestFreshnessGate===null?"Not assessed by source-only run":gate(health.latestFreshnessGate)}.</p>
+        <p className={s.note}>Acquisition coverage: {health.latestBlockedChecks==null?"Unverified":`${health.latestBlockedChecks} blocked, failed or unavailable source checks`}. Macro capture: {health.latestMacroCapture??"Unverified"}. Source-only completion does not imply current or complete coverage.</p>
+        <p className={s.note}>{health.scheduledEvidence7d.toLocaleString("en-GB")} reported evidence additions in completed scheduled runs · 7d. {health.failedFreshnessRuns7d} completed runs with an explicitly reported false freshness flag; {health.unassessedFreshnessRuns7d??"unverified"} unassessed. Completion alone does not mean verification or digestion succeeded.</p>
       </div>
       <div className={s.healthReadout} data-absorption-stage="downstream">
         <div className={s.healthLabels}><span>Scheduled canonical publication · 7d</span><strong>{health.publishedUpdates7d} updates</strong></div>
