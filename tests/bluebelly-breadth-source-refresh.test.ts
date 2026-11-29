@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {parsePublishedSp500Breadth,calculateBreadthRow,parseCurrentBreadthTable,parseBreadthHistoricalTable,parseBreadthDailyDataset,REVIEWED_BREADTH_PROXY_SNAPSHOT} from "../lib/bluebelly-breadth-dated.ts";
+import {parsePublishedSp500Breadth,calculateBreadthRow,calculateHomeBreadthRow,parsePublicSp500Heatmap5d,parseCurrentBreadthTable,parseBreadthHistoricalTable,parseBreadthDailyDataset,REVIEWED_BREADTH_PROXY_SNAPSHOT} from "../lib/bluebelly-breadth-dated.ts";
 
 const now=new Date("2026-11-04T10:00:00Z");
 const fixture=(date="Nov 03, 2026",short="65.9% +5.5 / 5d",long="61.5% +2.4 / 5d")=>
@@ -93,4 +93,28 @@ test("breadth momentum requires actual sessions across Thanksgiving and rejects 
  assert.equal(lag.change5d,null);
  const future=calculateBreadthRow("S5FI","50D",{...source,points:[...source.points,{date:"2026-11-30",value:99}]},now);
  assert.equal(future.asOf,"2026-11-27");
+});
+
+test("public heatmap fallback is rounded, source-specific, session-valid and homepage-only",()=>{
+ const now=new Date("2026-11-29T17:00:00Z"),date="2026-11-27";
+ const days=["13","16","17","18","19","20","23","24","25","27"];
+ const values=[71,65,58,56,49,43,52,55,59,63];
+ const row=(name:string,vs:number[])=>"<tr><th>"+name+"</th>"+days.map((d,i)=>'<td><div title="2026-11-'+d+': '+vs[i]+'%">'+vs[i]+'%</div></td>').join("")+"</tr>";
+ const heat='<table aria-label="Share of stocks above the 50-day moving average for each of the last 10 sessions in five stock universes">'+row("All US Stocks",values.map(()=>20))+row("S&amp;P 500 Members",values)+"</table>";
+ const html='<p>Updated daily after close · as of 2026-11-27</p><table><tr><th>% above their</th><th>All US Stocks</th><th>S&amp;P 500 Members</th><th>Nasdaq-100 Members</th></tr><tr><td>50-Day average · Swing</td><td>38.1%</td><td>63.3%</td><td>46.0%</td></tr><tr><td>200-Day average · Regime</td><td>35.1%</td><td>59.6%</td><td>48.5%</td></tr></table>'+heat;
+ const source=parseCurrentBreadthTable(html,now)?.find(r=>r.symbol==="S5FI");
+ assert.equal(source?.publicHeatmapChange5d,14);
+ assert.equal(calculateBreadthRow("S5FI","50D",source,now).change5d,null);
+ const home=calculateHomeBreadthRow(source,now);
+ assert.equal(home.last,63.3);assert.equal(home.change5d,14);
+ const partial={...source!,sourceUrl:"https://www.investing.com/indices/example",sourceName:"different index",publicHeatmapChange5d:undefined,points:[{date:"2026-11-25",value:58},{date,value:64.1}]};
+ const recovered=calculateHomeBreadthRow(partial,now,source);
+ assert.equal(recovered.last,63.3);assert.equal(recovered.change5d,14);assert.equal(recovered.sourceUrl,source!.sourceUrl);
+ assert.equal(calculateHomeBreadthRow({...partial,publicHeatmapChange5d:14},now).change5d,null);
+ assert.match(home.sourceName,/approximate 5D/);
+ assert.equal(calculateHomeBreadthRow({...source!,reportedChange5d:14.17},now).change5d,14.17);
+ assert.equal(parsePublicSp500Heatmap5d(heat,date,64.3,now),null);
+ assert.equal(parsePublicSp500Heatmap5d(heat.replaceAll("2026-11-25:","2026-11-26:"),date,63.3,now),null);
+ assert.equal(parsePublicSp500Heatmap5d(heat.replace("S&amp;P 500 Members","Other stocks"),date,63.3,now),null);
+ assert.equal(parsePublicSp500Heatmap5d(heat,date,63.3,new Date("2026-12-01T12:00:00Z")),null);
 });

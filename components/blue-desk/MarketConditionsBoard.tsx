@@ -43,6 +43,7 @@ function TapeCard({name,scope,row,href,now,signalId,changeWindow="1D",left,right
     signal==="pressure"?"RISING PRESSURE / WEAKNESS":
     signal==="mixed"?"MIXED / FLAT":"NO CURRENT SIGNAL";
   const futures=row?.id==="brent-futures";
+  const approximateBreadth=signalId==="breadth"&&row?.sourceName.includes("approximate 5D from rounded public heatmap");
   const marketName=signalId==="energy"?(futures?"BRENT FUTURES":row?.id==="wti"?"WTI SPOT":row?.id==="brent"?"BRENT SPOT":"BRENT / WTI"):name;
   return <article className={s.card} data-condition={name.toLowerCase().replace(/[^a-z0-9]+/g,"-")}
     data-condition-status={!ready?(hasLevel?"last_reported":"unavailable"):needle===null?"partial":"measured"} data-signal-tone={signal}
@@ -52,7 +53,7 @@ function TapeCard({name,scope,row,href,now,signalId,changeWindow="1D",left,right
     <div className={s.meter}><AcceleratorDial compact label={marketName} direction={needle}
       leftLabel={left} rightLabel={right} middleLabel="FLAT"/></div>
     <div className={s.mainValue}>{hasLevel?row!.last!.toLocaleString("en-GB",{maximumFractionDigits:2})+(row!.type==="Rates"?"%":row!.type==="Breadth"?"%":signalId==="energy"?" USD/bbl":""):"—"}</div>
-    <p className={s.delta}>{needle===null?(hasLevel&&!ready?"Last reported · not current":"No comparable current change"):(futures?"vs prior close":changeWindow)+" "+sign(delta!,unit)}</p>
+    <p className={s.delta}>{needle===null?(hasLevel&&!ready?"Last reported · not current":"No comparable current change"):(futures?"vs prior close":approximateBreadth?"5D approx.":changeWindow)+" "+(approximateBreadth?(delta!>0?"+":"")+delta!.toFixed(0)+" pp":sign(delta!,unit))}</p>
     <small>{hasLevel?row!.label+" · "+row!.asOf+" · "+row!.sourceName:row?.asOf?"Last observation dated "+row.asOf+" · current level unavailable":"Fresh comparable reading unavailable"}</small>
     {futures&&spotRow&&conditionHasLevel(spotRow,now)?<small>Physical Brent spot: {spotRow.last!.toFixed(2)} USD/bbl · {spotRow.asOf}{spotRow.sourceUrl?<> · <a href={spotRow.sourceUrl} target="_blank" rel="noreferrer">EIA spot data ↗</a></>:null}</small>:null}
     <div className={s.open}>
@@ -133,6 +134,6 @@ export default function MarketConditionsBoard({market,breadth,jobs,health,now,ho
         caption={healthReady?Math.max(0,health!.monitored-health!.freshCompleted)+" incomplete recent checks · "+health!.historicalGaps+" historical gaps":""}
         href="/owner/x-wire"/>
     </div>
-    <footer className={s.foot}>Breadth uses the provider's 5-session percentage-point move, not a 1-day price change. Jobs breadth is a cross-section, not a monthly acceleration. Source coverage measures successful retrieval, not verification of X claims. Brent futures show the last delayed provider quote versus its prior close, not a live quote or settlement; physical spot remains separately sourced. When futures are unavailable or stale, the card may fall back to labelled spot data. Older reviews do not automatically refresh.</footer>
+    <footer className={s.foot}>Breadth uses a 5-session percentage-point move, not a 1-day price change; when exact history is unavailable, the labelled approximate change uses the provider’s rounded public heatmap. Jobs breadth is a cross-section, not a monthly acceleration. Source coverage measures successful retrieval, not verification of X claims. Brent futures show the last delayed provider quote versus its prior close, not a live quote or settlement; physical spot remains separately sourced. When futures are unavailable or stale, the card may fall back to labelled spot data. Older reviews do not automatically refresh.</footer>
   </section>;
 }

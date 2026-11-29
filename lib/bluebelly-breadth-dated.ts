@@ -29,6 +29,8 @@ export type BreadthSeries = {
   symbol: string; sourceUrl: string; sourceName: string; points: BreadthPoint[];
   /** Source-reported 5-session pp change; never treated as 1D or 3D. */
   reportedChange5d?:number;
+  /** Rounded public heatmap delta, homepage-only fallback. */
+  publicHeatmapChange5d?:number;
 };
 
 export const REVIEWED_BREADTH_SEED: BreadthSeries[] = SERIES.map(item => ({
@@ -189,7 +191,12 @@ export function parseCurrentBreadthTable(html:string,now=new Date()):BreadthSeri
    if(!val||Number(val[1])>100)continue;
    out.push({symbol,sourceUrl:PROXY_SOURCE,sourceName:symbol.startsWith("R2")?"thetrading.tools · Russell 2000-style stocks proxy (not the official index)":PROXY_NAME,points:[{date,value:Number(val[1])}]});
   }
-  if(out.some(r=>r.symbol==="S5FI")&&out.some(r=>r.symbol==="S5TH"))return out;
+  if(out.some(r=>r.symbol==="S5FI")&&out.some(r=>r.symbol==="S5TH")){
+   const sp=out.find(r=>r.symbol==="S5FI")!;
+   const delta=parsePublicSp500Heatmap5d(html,date,sp.points[0].value,now);
+   if(delta!==null)sp.publicHeatmapChange5d=delta;
+   return out;
+  }
  }
  return null;
 }
@@ -251,4 +258,46 @@ export function parseBreadthDailyDataset(json:unknown,now=new Date()):BreadthSer
   if(!points.length)return [];
   return [{symbol,sourceUrl:BREADTH_HISTORY_URL,sourceName:symbol.startsWith("R2")?"thetrading.tools · Russell 2000-style historical research proxy":PROXY_NAME,points}];
  });
+}
+
+/** Read only the visible, whole-percent S&P 500 50D cells. Validate the
+ * exact last six exchange sessions and agreement with the precise public
+ * latest table. Never consume the restricted research dataset here. */
+export function parsePublicSp500Heatmap5d(html:string,date:string,level:number,now:Date):number|null{
+ if(!html||html.length>6000000||date!==expectedHomeEtfSession(now))return null;
+ for(const table of html.matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table>/gi)){
+  if(!/aria-label=["']Share of stocks above the 50-day moving average for each of the last 10 sessions in five stock universes["']/i.test(table[1]))continue;
+  for(const row of table[2].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)){
+   const cells=tableRows("<tr>"+row[1]+"</tr>")[0];
+   if(cells?.[0]!=="S&P 500 Members")continue;
+   const dates=new Map<string,number>();
+   for(const m of row[1].matchAll(/\btitle=["'](20\d{2}-\d{2}-\d{2}): (\d{1,3})%["']/g)){
+    const value=Number(m[2]);
+    if(value>100||(dates.has(m[1])&&dates.get(m[1])!==value))return null;
+    dates.set(m[1],value);
+   }
+   if(dates.size!==10||dates.get(date)!==Math.round(level)||[...dates.keys()].sort().at(-1)!==date)return null;
+   let day=Date.parse(date+"T00:00:00Z"),prior=date;
+   for(let n=0;n<5;){
+    day-=86400000;prior=new Date(day).toISOString().slice(0,10);
+    if(scheduledUsEquityCloseHourET(prior)===null)continue;
+    if(!dates.has(prior))return null;
+    n++;
+   }
+   return dates.get(date)!-dates.get(prior)!;
+  }
+ }
+ return null;
+}
+export function calculateHomeBreadthRow(source:BreadthSeries|undefined,now:Date,publicProxy?:BreadthSeries):PublicMarketObservation{
+ const row=calculateBreadthRow("S5FI","S&P 500 above 50-day MA",source,now);
+ if(row.change5d!==null)return row;
+ // Keep the public level and rounded delta together. Never splice an
+ // Investing.com index level onto a current-member proxy change.
+ const candidate=publicProxy??source;
+ const proxy=calculateBreadthRow("S5FI","S&P 500 above 50-day MA",candidate,now);
+ if(candidate?.symbol!=="S5FI"||candidate.sourceUrl!==PROXY_SOURCE||proxy.dataStatus!=="SOURCE_DATED_SECONDARY")return row;
+ if(proxy.change5d!==null)return proxy;
+ if(!Number.isFinite(candidate.publicHeatmapChange5d))return row;
+ return {...proxy,change5d:candidate.publicHeatmapChange5d!,sourceName:proxy.sourceName+" · approximate 5D from rounded public heatmap"};
 }
