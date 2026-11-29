@@ -4,7 +4,7 @@ import {
 } from "./manual-live-trigger-auth.ts";
 
 type CanonicalResearchSlot = "morning" | "evening";
-type ManualLiveTriggerStage = "acquisition" | "intelligence" | "maintenance";
+type ManualLiveTriggerStage = "acquisition" | "intelligence" | "maintenance" | "x_wire_retry";
 type ScheduledHandler = (request: Request, slot: CanonicalResearchSlot) => Promise<Response>;
 
 type ManualLiveTriggerDependencies = {
@@ -13,6 +13,7 @@ type ManualLiveTriggerDependencies = {
   acquisition?: ScheduledHandler;
   intelligence?: ScheduledHandler;
   maintenance?: ScheduledHandler;
+  xWireRetry?: ScheduledHandler;
   logger?: (event: Record<string, unknown>) => void;
 };
 
@@ -34,7 +35,7 @@ function validSlot(value: unknown): value is CanonicalResearchSlot {
 }
 
 function validStage(value: unknown): value is ManualLiveTriggerStage {
-  return value === "acquisition" || value === "intelligence" || value === "maintenance";
+  return value === "acquisition" || value === "intelligence" || value === "maintenance" || value === "x_wire_retry";
 }
 
 function validRetryKey(value: unknown): value is string {
@@ -66,6 +67,11 @@ export async function handleManualLiveTriggerWithDependencies(
     return json({
       error: "slot, stage, and an audited retryKey are required.",
     }, 400);
+  }
+
+  // A manual-only source retry cannot impersonate the scheduled fallback.
+  if (input.stage === "x_wire_retry" && input.retryKey === "github-scheduled") {
+    return json({ error: "Manual X Wire retry identity required." }, 400);
   }
 
   const cronSecret = (dependencies.cronSecret ?? (() => process.env.CRON_SECRET))()?.trim();
@@ -107,7 +113,9 @@ export async function handleManualLiveTriggerWithDependencies(
     ? dependencies.acquisition
     : input.stage === "intelligence"
       ? dependencies.intelligence
-      : dependencies.maintenance;
+      : input.stage === "maintenance"
+        ? dependencies.maintenance
+        : dependencies.xWireRetry;
   if (!handler) {
     return json({ error: "The canonical scheduled handler is unavailable." }, 503);
   }

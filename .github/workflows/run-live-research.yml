@@ -18,6 +18,7 @@ on:
           - research
           - intelligence_only
           - story_maintenance
+          - x_wire_retry
           - regime_shadow
           - research_gap_one
           - research_gap_handoff_one
@@ -338,6 +339,23 @@ jobs:
             echo "Story maintenance ended in state: ${state:-missing}" >&2
             exit 1
           fi
+
+      - name: Retry due X Wire sources only
+        if: ${{ github.event_name == 'workflow_dispatch' && env.MODE == 'x_wire_retry' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESPONSE_FILE="$(mktemp)"
+          trap 'rm -f "$RESPONSE_FILE"' EXIT
+          encoded_audience="$(jq -rn --arg value "$OIDC_AUDIENCE" '$value|@uri')"
+          oidc_response="$(curl --fail --silent --show-error -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encoded_audience}")"
+          oidc_token="$(jq -er '.value' <<<"$oidc_response")"
+          echo "::add-mask::$oidc_token"
+          body="$(jq -cn --arg retryKey "x-wire-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" '{slot:"morning",stage:"x_wire_retry",retryKey:$retryKey}')"
+          http_status="$(curl --silent --show-error --max-time 65 -o "$RESPONSE_FILE" -w '%{http_code}' -H "Authorization: Bearer $oidc_token" -H "Content-Type: application/json" --data "$body" "$PROD_URL/api/admin/research/run")"
+          jq -c '{status,checkedAt,monitored,healthy,inaccessible,attempted}' "$RESPONSE_FILE"
+          [[ "$http_status" =~ ^2 ]]
+          jq -e '.status == "checked"' "$RESPONSE_FILE" >/dev/null
 
       - name: Run Regime shadow projection
         if: ${{ env.MODE == 'regime_shadow' }}
