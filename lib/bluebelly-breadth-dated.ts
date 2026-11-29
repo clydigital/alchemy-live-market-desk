@@ -289,8 +289,15 @@ export function parsePublicSp500Heatmap5d(html:string,date:string,level:number,n
  }
  return null;
 }
-export function calculateHomeBreadthRow(source:BreadthSeries|undefined,now:Date):PublicMarketObservation{
+export function calculateHomeBreadthRow(source:BreadthSeries|undefined,now:Date,publicProxy?:BreadthSeries):PublicMarketObservation{
  const row=calculateBreadthRow("S5FI","S&P 500 above 50-day MA",source,now);
- if(row.change5d!==null||row.dataStatus!=="SOURCE_DATED_SECONDARY"||!Number.isFinite(source?.publicHeatmapChange5d))return row;
- return {...row,change5d:source!.publicHeatmapChange5d!,sourceName:row.sourceName+" · approximate 5D from rounded public heatmap"};
+ if(row.change5d!==null)return row;
+ // Keep the public level and rounded delta together. Never splice an
+ // Investing.com index level onto a current-member proxy change.
+ const candidate=publicProxy??source;
+ const proxy=calculateBreadthRow("S5FI","S&P 500 above 50-day MA",candidate,now);
+ if(candidate?.symbol!=="S5FI"||candidate.sourceUrl!==PROXY_SOURCE||proxy.dataStatus!=="SOURCE_DATED_SECONDARY")return row;
+ if(proxy.change5d!==null)return proxy;
+ if(!Number.isFinite(candidate.publicHeatmapChange5d))return row;
+ return {...proxy,change5d:candidate.publicHeatmapChange5d!,sourceName:proxy.sourceName+" · approximate 5D from rounded public heatmap"};
 }
