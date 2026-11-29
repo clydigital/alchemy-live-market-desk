@@ -2,7 +2,7 @@ import {SCANNER_US_ETFS} from "./technical-scanner-etf-identities.ts";
 import { unstable_cache } from "next/cache";
 import {cacheMarketPayload} from "./market-payload-cache";
 import {expectedHomeEtfSession,fetchHomeEtfHistory,fetchUsRepairHistory,fetchUsEquityCanaryHistory,repairFailureCode,US_REPAIR_SYMBOLS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,preferUsEquitySecondaryPrimary,planUsRecovery,XL_FALLBACK_ETFS,type HomeEtf} from "./bluebelly-home-etf-history";
-import {ADDITIONAL_US_STOCKS,EUROPE_STOCKS,ASIA_STOCKS,findStockIdentity} from "./bluebelly-equity-universe";
+import {ADDITIONAL_US_STOCKS,EUROPE_STOCKS,ASIA_STOCKS,findStockIdentity,activeListingHistoryStart} from "./bluebelly-equity-universe";
 import {nasdaqCompletedSessionRange,admitNasdaqSessionDay} from "./bluebelly-nasdaq-session-range.ts";
 import {fetchEuropeanStockHistory} from "./bluebelly-europe-stock-history";
 import {scanEquityEma,type EquityEmaScan} from "./bluebelly-equity-ema";
@@ -343,7 +343,7 @@ async function fetchNasdaqHistory(spec: ExtraSpec, options?:{revalidate:number;s
     const match = row.date?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     if (close === null || !match) return [];
     const time = Date.UTC(Number(match[3]), Number(match[1]) - 1, Number(match[2])) / 1000;
-    if(!admitNasdaqSessionDay(time,expected))return [];
+    if(!admitNasdaqSessionDay(time,expected)||(activeListingHistoryStart(spec.providerSymbol)??"")>new Date(time*1000).toISOString().slice(0,10))return [];
     return [{ time, close, open, high, low, volume: parseNumber(row.volume) }];
   }).sort((a, b) => a.time - b.time).slice(-300);
   return {
@@ -626,7 +626,7 @@ const loadExpandedEquities=cacheMarketPayload(async(session:string|null):Promise
   try{return await secondaryPrimarySpec(spec,{revalidate:21600,signal:budget});}catch{return null;}
  });
  return rows.filter((row):row is RawSeries=>row!==null);
-},"bluebelly-expanded-daily-equities-v7-packed",3600);
+},"bluebelly-expanded-daily-equities-v8-packed",3600);
 // Bounded existing-source repair only. A cached batch shares its budget across
 // requests and never invokes the whole equity roster or a separate scheduler.
 const loadTargetedUsRepair=cacheMarketPayload(async(symbols:readonly string[],session:string)=>{
@@ -652,7 +652,7 @@ const loadTargetedUsRepair=cacheMarketPayload(async(symbols:readonly string[],se
  const dated=observations.map(r=>({symbol:r.symbol,day:new Date(r.points.at(-1)!.time*1000).toISOString().slice(0,10)}));
  console.info(JSON.stringify({event:"bb_us_repair_result",session,requested:symbols.length,recovered:dated.filter(r=>r.day===session),stillBehind:dated.filter(r=>r.day<session),failures}));
  return observations;
-},"bluebelly-targeted-us-repair-v7-packed",3600);
+},"bluebelly-targeted-us-repair-v8-packed",3600);
 const loadEuropeEquities=cacheMarketPayload(async():Promise<RawSeries[]>=>{
  const fetched=await mapLimit([...EUROPE_STOCKS,...ASIA_STOCKS],6,async (spec):Promise<RawSeries|null>=>{
   try{return await fetchEuropeanStockHistory(spec);}
@@ -1090,5 +1090,5 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
   };
 }
 
-const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v17-packed", 300);
+const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v18-packed", 300);
 export const getMarketMonitor=()=>getMarketMonitorForSession(expectedHomeEtfSession(new Date()));
