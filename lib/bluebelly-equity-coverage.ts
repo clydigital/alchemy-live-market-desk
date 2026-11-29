@@ -45,7 +45,7 @@ function scanQuality(row:MarketMonitorRow,expected:string|null):number[]{
 function preferMatchingRow(a:MarketMonitorRow,b:MarketMonitorRow,expected:string|null):number{
  const qa=scanQuality(a,expected),qb=scanQuality(b,expected);
  for(let i=0;i<qa.length;i++)if(qa[i]!==qb[i])return qb[i]-qa[i];
- return a.sourceUrl.localeCompare(b.sourceUrl)||a.id.localeCompare(b.id);
+ return a.sourceUrl.localeCompare(b.sourceUrl)||(a.id??"").localeCompare(b.id??"");
 }
 /** Market tracker, not portfolio authority. All rows are bounded public symbols.
  * Never infer security membership from user's private account.

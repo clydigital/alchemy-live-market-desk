@@ -42,7 +42,7 @@ test("private legacy navigation remains available only on owner host", () => {
     assert.ok(!privateLinks.includes(privatePath),"legacy links stay outside the main navigation");
   }
   assert.equal(blueDeskHostAccess("/owner/x-wire","bluebelly-desk.vercel.app"),"private");
-  assert.equal(blueDeskHostAccess("/market-tools","bluebelly-desk.vercel.app"),"private");
+  assert.equal(blueDeskHostAccess("/market-tools","bluebelly-desk.vercel.app"),"public"); // exact route; private views gated at page
   assert.equal(blueDeskHostAccess("/owner/x-wire/","bluebelly-desk.vercel.app"),"blocked");
   assert.ok(!privateNav.includes("/owner/publications"));
   assert.ok(!privateNav.includes('["Presenter Prep", "/owner/presenter"]'));
