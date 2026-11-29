@@ -4,7 +4,7 @@ import {useMemo,useState} from "react";
 import home from "@/app/blue-desk/market-first-home.module.css";
 import s from "@/app/market-tools/market-tools.module.css";
 import market from "@/app/blue-desk/blue-desk.module.css";
-import {SCANNER_GROUPS,BAND_SORTS,matchesBandSort,matchesScannerGroup,dailyBandCell,type BandSort,type ScanAsset,type BandCell,type ScannerGroup} from "@/lib/technical-market-scanner";
+import {SCANNER_GROUPS,BAND_SORTS,matchesBandSort,scannerRowMatches,matchesScannerGroup,dailyBandCell,type BandSort,type ScanAsset,type BandCell,type ScannerGroup} from "@/lib/technical-market-scanner";
 import {EMA_PERIODS,EMA_WIDTHS} from "@/lib/ema-sd-levels";
 const frames=["4H","D","W","M"] as const;
 const colors:Record<number,string>={20:"#e89536",50:"#299568",100:"#4789d2",200:"#a478d4"};
@@ -24,7 +24,7 @@ export default function TechnicalMarketScanner({assets,initialGroup,sourceDate,p
   const selected=frames.filter(f=>frame==="All"||f===frame).flatMap(f=>cells[f]);
   const matching=selected.filter(c=>matchesBandSort(c,sort)&&(position==="All"||c.position===position)&&(side==="All"||c.side===side));
   return {a,cells,matching,property};
- }).filter(r=>sort==="All"&&position==="All"&&side==="All"||r.matching.length>0).sort((x,y)=>{
+ }).filter(r=>scannerRowMatches(r.matching.length,{period,frame,sort,position,side})).sort((x,y)=>{
   const value=(r:typeof x)=>r.matching.length?Math.min(...r.matching.map(c=>sort==="All"?rank(c):Math.abs(c.distance))):Infinity;
   return value(x)-value(y)||x.a.ticker.localeCompare(y.a.ticker);
  }),[assets,group,search,period,position,side,frame,member,intent,sort,fourHCells]);
