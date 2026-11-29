@@ -29,9 +29,9 @@ function sign(value:number,unit:string){
 function direction(value:number|null):Direction{
   return value===null||!Number.isFinite(value)?null:value>0?1:value<0?-1:0;
 }
-function TapeCard({name,scope,row,href,now,signalId,changeWindow="1D",left,right,researchHref}:{
+function TapeCard({name,scope,row,href,now,signalId,changeWindow="1D",left,right,researchHref,spotRow}:{
   name:string;scope:string;row:PublicMarketObservation|null;href:string;now:Date;
-  signalId:ConditionKind;changeWindow?:"1D"|"5D";left:string;right:string;researchHref?:string;
+  signalId:ConditionKind;changeWindow?:"1D"|"5D";left:string;right:string;researchHref?:string;spotRow?:PublicMarketObservation|null;
 }){
   const ready=conditionIsCurrent(row,signalId,now);
   const hasLevel=conditionHasLevel(row,now);
@@ -42,17 +42,19 @@ function TapeCard({name,scope,row,href,now,signalId,changeWindow="1D",left,right
   const status=signal==="improving"?"EASING / STRENGTHENING":
     signal==="pressure"?"RISING PRESSURE / WEAKNESS":
     signal==="mixed"?"MIXED / FLAT":"NO CURRENT SIGNAL";
-  const marketName=signalId==="energy"?(row?.id==="wti"?"WTI SPOT":row?.id==="brent"?"BRENT SPOT":"BRENT / WTI"):name;
+  const futures=row?.id==="brent-futures";
+  const marketName=signalId==="energy"?(futures?"BRENT FUTURES":row?.id==="wti"?"WTI SPOT":row?.id==="brent"?"BRENT SPOT":"BRENT / WTI"):name;
   return <article className={s.card} data-condition={name.toLowerCase().replace(/[^a-z0-9]+/g,"-")}
     data-condition-status={!ready?(hasLevel?"last_reported":"unavailable"):needle===null?"partial":"measured"} data-signal-tone={signal}
-    aria-label={name+": "+status+". "+(hasLevel?row!.asOf:"Source unavailable")}>
-    <div className={s.cardTop}><span className={s.scope}>{scope}</span><strong className={s.toneTag}>{status}</strong></div>
+    aria-label={marketName+": "+status+". "+(hasLevel?row!.asOf:"Source unavailable")}>
+    <div className={s.cardTop}><span className={s.scope}>{futures?"Front-month · delayed quote":scope}</span><strong className={s.toneTag}>{status}</strong></div>
     <h3>{marketName}</h3>
-    <div className={s.meter}><AcceleratorDial compact label={name} direction={needle}
+    <div className={s.meter}><AcceleratorDial compact label={marketName} direction={needle}
       leftLabel={left} rightLabel={right} middleLabel="FLAT"/></div>
     <div className={s.mainValue}>{hasLevel?row!.last!.toLocaleString("en-GB",{maximumFractionDigits:2})+(row!.type==="Rates"?"%":row!.type==="Breadth"?"%":signalId==="energy"?" USD/bbl":""):"—"}</div>
-    <p className={s.delta}>{needle===null?(hasLevel&&!ready?"Last reported · not current":"No comparable current change"):changeWindow+" "+sign(delta!,unit)}</p>
+    <p className={s.delta}>{needle===null?(hasLevel&&!ready?"Last reported · not current":"No comparable current change"):(futures?"vs prior close":changeWindow)+" "+sign(delta!,unit)}</p>
     <small>{hasLevel?row!.label+" · "+row!.asOf+" · "+row!.sourceName:row?.asOf?"Last observation dated "+row.asOf+" · current level unavailable":"Fresh comparable reading unavailable"}</small>
+    {futures&&spotRow&&conditionHasLevel(spotRow,now)?<small>Physical Brent spot: {spotRow.last!.toFixed(2)} USD/bbl · {spotRow.asOf}{spotRow.sourceUrl?<> · <a href={spotRow.sourceUrl} target="_blank" rel="noreferrer">EIA spot data ↗</a></>:null}</small>:null}
     <div className={s.open}>
       <Link href={href}>{signalId==="energy"?"OIL & ENERGY MARKETS":"OPEN SOURCE-DATED DETAIL"} ↗</Link>
       {row?.sourceUrl?<a href={row.sourceUrl} target="_blank" rel="noreferrer">ORIGINAL DATA ↗</a>:null}
@@ -97,6 +99,7 @@ export default function MarketConditionsBoard({market,breadth,jobs,health,now,ho
   const go=(path:string)=>blueDeskPublicHref(path,host);
   const ai=selectConditionRow(market,"ai",now);
   const energy=selectConditionRow(market,"energy",now);
+  const brentSpot=selectConditionRow(market.filter(r=>r.id==="brent"),"energy",now);
   const treasury=selectConditionRow(market,"bonds",now);
   const jobsReady=Boolean(jobs && jobs.status==="ready" && jobs.growing!==null &&
     jobs.shrinking!==null && jobs.sectorCount>0 && lastDate(jobs.releasedAt,now,65));
@@ -113,7 +116,7 @@ export default function MarketConditionsBoard({market,breadth,jobs,health,now,ho
       <TapeCard name="AI / SEMIS" scope="Sector price direction" row={ai} now={now} signalId="ai"
         href={go("/blue-desk/markets?group=ai")} left="Price falling" right="Price rising"/>
       <TapeCard name="CRUDE OIL" scope="Energy price direction" row={energy} now={now} signalId="energy"
-        href={go("/blue-desk/markets?group=energy")+"#market-group-heading"} researchHref={go("/blue-desk/hormuz")} left="Price falling" right="Price rising"/>
+        href={go("/blue-desk/markets?group=energy")+"#market-group-heading"} researchHref={go("/blue-desk/hormuz")} spotRow={brentSpot} left="Price falling" right="Price rising"/>
       <TapeCard name="US 10Y YIELD" scope="Yield pressure · bp" row={treasury} now={now} signalId="bonds"
         href={go("/blue-desk/regime-watch/bonds#bond-pressure")} left="Yield falling" right="Yield rising"/>
       <TapeCard name="S&P 500 BREADTH" scope="Stocks above 50D · 5-session change" row={breadth} now={now} signalId="breadth"
@@ -130,6 +133,6 @@ export default function MarketConditionsBoard({market,breadth,jobs,health,now,ho
         caption={healthReady?Math.max(0,health!.monitored-health!.freshCompleted)+" incomplete recent checks · "+health!.historicalGaps+" historical gaps":""}
         href="/owner/x-wire"/>
     </div>
-    <footer className={s.foot}>Breadth uses the provider's 5-session percentage-point move, not a 1-day price change. Jobs breadth is a cross-section, not a monthly acceleration. Source coverage measures successful retrieval, not verification of X claims. Oil spot observations can lag traded futures; the futures chart is a separate external reference, not the gauge input. Older reviews do not automatically refresh.</footer>
+    <footer className={s.foot}>Breadth uses the provider's 5-session percentage-point move, not a 1-day price change. Jobs breadth is a cross-section, not a monthly acceleration. Source coverage measures successful retrieval, not verification of X claims. Brent futures show the last delayed provider quote versus its prior close, not a live quote or settlement; physical spot remains separately sourced. When futures are unavailable or stale, the card may fall back to labelled spot data. Older reviews do not automatically refresh.</footer>
   </section>;
 }

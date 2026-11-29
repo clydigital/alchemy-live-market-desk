@@ -82,5 +82,11 @@ test("homepage tape exposes independent price evidence, market routes and Brent 
  assert.match(tape,/Last reported · not current/);
  assert.match(page,/markets\?group=energy/);
  assert.match(page,/researchHref=\{go\("\/blue-desk\/hormuz"\)\}/);
- assert.match(page,/futures chart is a separate external reference, not the gauge input/);
+ assert.match(page,/Brent futures show the last delayed provider quote versus its prior close/);
+ assert.match(tape,/BRENT FUTURES/);
+ assert.match(tape,/Physical Brent spot/);
+ assert.match(tape,/vs prior close/);
+ const home=read("app/blue-desk/page.tsx");
+ assert.match(home,/publicHost\?readPublicHomeBrentFutures\(\)/);
+ assert.match(home,/conditionRows=\[\.\.\.marketRows,.*brentFutures/);
 });

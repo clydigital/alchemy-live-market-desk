@@ -16,6 +16,7 @@ import {readPublicUsJobs} from "@/lib/bluebelly-us-jobs-reader";
 import {getBluebellyAbsorptionHealth} from "@/lib/bluebelly-absorption-health";
 import {readTreasuryLedger} from "@/lib/treasury-ledger-reader";
 import {conditionTreasuryRow} from "@/lib/bluebelly-market-conditions-read";
+import {readPublicHomeBrentFutures} from "@/lib/bluebelly-home-brent-futures-server";
 import CurrentMarketUpdates from "@/components/blue-desk/CurrentMarketUpdates";
 import DecisionBrief from "@/components/blue-desk/DecisionBrief";
 import ProgressiveTodayReader from "@/components/blue-desk/ProgressiveTodayReader";
@@ -99,7 +100,7 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
   const host = (await headers()).get("host");
   const publicHost = isBlueDeskPublicReaderHost(host);
   const radarNewsReads={motion:true,originalPress:true,officialMacro:true};
-  const [macro, earnings, monitor, verifiedMotions, observations, theses, originalPress, digestBriefs, breadthFeed, jobs, treasuryLedger, absorptionHealth, qqqPosition] = await Promise.all([
+  const [macro, earnings, monitor, verifiedMotions, observations, theses, originalPress, digestBriefs, breadthFeed, jobs, treasuryLedger, absorptionHealth, qqqPosition, brentFutures] = await Promise.all([
     getEconomicCalendar().catch(() => []),
     getForwardEarningsEvents({ now }).catch(() => ({
       events: [], coverage: "unavailable" as const, warning: "Earnings source unavailable",
@@ -120,6 +121,7 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
     readTreasuryLedger(), // same cached ledger already consumed by the market monitor
     getBluebellyAbsorptionHealth(now),
     publicHost?readQqqPositioning():Promise.resolve({rows:[],checkedAt:now.toISOString()}),
+    publicHost?readPublicHomeBrentFutures():Promise.resolve(null),
   ]);
   const motionNews = selectVerifiedNewsBriefs(verifiedMotions, now, 18);
   const recentNews = combineQualifiedNews(motionNews,originalPress,18);
@@ -147,7 +149,8 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
   // Reuse the existing source-dated monitor; no new provider call or inferred prices.
   const marketRows=publicMarketObservations(monitor?.rows||[],"all");
   const ledgerCondition=conditionTreasuryRow(treasuryLedger);
-  const conditionRows=ledgerCondition?[...marketRows,ledgerCondition]:marketRows;
+  // Futures are admitted only to the homepage card, not physical-market analysis.
+  const conditionRows=[...marketRows,...(ledgerCondition?[ledgerCondition]:[]),...(brentFutures?[brentFutures]:[])];
   const marketComparisons=buildMarketDivergenceWatch(marketRows,"1D");
   // The private transcript reader enforces current Supabase owner session +
   // allowlist before returning ANY creator data. Public visitors get no digest.
