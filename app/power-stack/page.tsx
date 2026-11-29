@@ -307,7 +307,7 @@ export default async function PrivatePowerStack({searchParams}:{searchParams:Pro
             </p>
           </div>
         </header>
-        {ready?<PowerStackConditionsFirst edition={conditionsEdition} error={Boolean(conditionsError)}/>:null}
+        {ready?<PowerStackConditionsFirst edition={conditionsEdition} error={Boolean(conditionsError)} sharedQuotes={Object.fromEntries(Array.from(latestQuotes,([ticker,q])=>[ticker,{price:q.price,currency:q.currency,asOf:q.observed_on,source:q.source_name,url:q.source_url}]))}/>:null}
         {ready?<PowerStackDecisionOverview compare={compare} tape={tape} now={researchedAt} breadthStatus={breadthFeed.retrievalStatus}/>:null}
         {ready?<p><Link href="/market-tools?view=technical-scan&scope=ps">Open EMA Scanner · My PowerStack →</Link></p>:null}
         {ready?<PowerStackFourHWatch reads={fourHWatch} plan={fourHPlan} selected={fourHSelected} snapshot={sharedTechnical}/>:null}
