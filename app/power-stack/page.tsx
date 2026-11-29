@@ -26,6 +26,7 @@ import {buildScannerAssets,projectPrivateSymbols} from "@/lib/technical-market-s
 import {projectOpportunityQueue,isNonIssuerInstrument} from "@/lib/power-stack-opportunity-queue";
 import PowerStackOpportunityQueue from "@/components/blue-desk/PowerStackOpportunityQueue";
 import PowerStackDecisionOverview from "@/components/blue-desk/PowerStackDecisionOverview";
+import PowerStackConditionsFirst from "@/components/blue-desk/PowerStackConditionsFirst";
 import {readFourHWatch,readTechnicalSnapshot,TECHNICAL_UNIVERSE} from "@/lib/providers/twelve-data-ema-history";
 import {planFourHWatch} from "@/lib/bluebelly-4h-levels";
 import PowerStackFourHWatch from "@/components/blue-desk/PowerStackFourHWatch";
@@ -151,6 +152,11 @@ export default async function PrivatePowerStack({searchParams}:{searchParams:Pro
   const snapshotAgeDays = snapshotIsDated ? Math.floor((Date.now() - snapshotTime) / 86400000) : null;
   const ready = row?.legacy_source_retired === true && snapshotIsDated;
   // Historical only. No brokerage or quote-provider reconciliation is implied.
+  // This immutable private research edition is a dated review, not the canonical tape.
+  const {data:conditionsEdition,error:conditionsError}=ready
+    ? await supabase.from("power_stack_intelligence_editions").select("edition_as_of,payload")
+        .eq("owner_user_id",identity.user.id).order("edition_as_of",{ascending:false}).limit(1).maybeSingle()
+    : {data:null,error:null};
   const holdings = ready && row ? parseOwnerHoldings(row.snapshot) : [];
   const watchlist = ready && row ? parseOwnerWatchlist(row.snapshot) : [];
   // Add current, independently-maintained bond ideas to the legacy research list
@@ -301,6 +307,7 @@ export default async function PrivatePowerStack({searchParams}:{searchParams:Pro
             </p>
           </div>
         </header>
+        {ready?<PowerStackConditionsFirst edition={conditionsEdition} error={Boolean(conditionsError)}/>:null}
         {ready?<PowerStackDecisionOverview compare={compare} tape={tape} now={researchedAt} breadthStatus={breadthFeed.retrievalStatus}/>:null}
         {ready?<p><Link href="/market-tools?view=technical-scan&scope=ps">Open EMA Scanner · My PowerStack →</Link></p>:null}
         {ready?<PowerStackFourHWatch reads={fourHWatch} plan={fourHPlan} selected={fourHSelected} snapshot={sharedTechnical}/>:null}
