@@ -98,3 +98,10 @@ export function projectPublicEquityCoverage(
   rows:projected,quality,
   disclaimer:"Public curated research universe, not private Power Stack holdings. Source-dated prices are unofficial delayed observations in local listing currency, not streaming quotes or trading recommendations. Unavailable is not a flat/zero price. Technical coverage counts exclude lagging US sessions; local venue calendar freshness is not established."};
 }
+
+/** Compact aggregate derived from exactly the same admitted rows as the full tape. */
+export function summarizePublicEquityCoverage(p:PublicEquityCoverage,monitorUpdatedAt:string|null){
+ const sessionDates:Record<string,number>={};
+ for(const r of p.rows){const key=r.status==="SOURCE_DATED"&&r.asOf?r.asOf:"unavailable";sessionDates[key]=(sessionDates[key]??0)+1;}
+ return {contractVersion:"bluebelly-equity-coverage-summary/1" as const,source:p.source,generatedAt:p.generatedAt,monitorUpdatedAt,coverage:p.coverage,sessionDates,quality:{expectedUsSession:p.quality?.expectedUsSession??null,latestUs:p.quality?.latestUs??null,behindUs:p.quality?.behindUs??null,unavailableUs:p.quality?.unavailableUs??null,datedLocal:p.quality?.datedLocal??null},disclaimer:p.disclaimer};
+}
