@@ -1,3 +1,4 @@
+import { pingProviderAcceptance } from "@/lib/provider-acceptance-heartbeat";
 import { acceptsResearchAuthorization } from "@/lib/research-auth";
 import { providerAcceptanceReceipt } from "@/lib/provider-acceptance";
 import { fetchBeaSnapshot } from "@/lib/providers/bea";
@@ -41,6 +42,10 @@ export async function GET(request: Request) {
   }
   const ready = nominal10Y.state === "ready" && breakeven10Y.state === "ready"
     && earningsCalendar.state === "ready" && bea.state === "ready";
+  // Send only after the existing authorised provider-acceptance receipt.
+  // A completed check may report provider failures; the heartbeat measures job execution only.
+  const heartbeat = await pingProviderAcceptance(process.env.HEALTHCHECKS_PROVIDER_ACCEPTANCE_URL);
+  console.info(JSON.stringify({event:"provider_acceptance_heartbeat",status:heartbeat,providerReady:ready}));
   return Response.json(receipt, {
     status: ready ? 200 : 502,
     headers: { "Cache-Control": "no-store" },
