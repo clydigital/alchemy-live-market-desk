@@ -21,10 +21,15 @@ test("gaps are explicit and stale history remains non-actionable",()=>{
  assert.equal(parseFourH(payload(values.filter((_,i)=>i!==50)),"XAU/USD",now).gapCount,1);
  assert.equal(parseFourH(payload(values.slice(0,-5)),"XAU/USD",now).status,"STALE");
 });
-test("4H read is owner-gated, opt-in and not called by scheduled pilot",()=>{
+test("4H public technical reads are allowlisted and bounded, not called by scheduled pilot",()=>{
  const page=readFileSync(new URL("../app/market-tools/page.tsx",import.meta.url),"utf8");
  const provider=readFileSync(new URL("../lib/providers/twelve-data-ema-history.ts",import.meta.url),"utf8");
- assert.match(page,/access\.ok&&view==="technical"&&typeof options\.fourh==="string"\?await readFourH/);
+ assert.match(page,/const publicTechnical=scannerView\|\|view==="technical"/);
+ assert.match(page,/if\(!access\.ok&&!publicTechnical\)return/);
+ assert.match(page,/view==="technical"&&typeof options\.fourh==="string"\?await readFourH/);
+ assert.match(provider,/FOUR_H_SYMBOLS as readonly string\[\]/);
+ assert.match(provider,/!TECHNICAL_UNIVERSE\.some\(x=>x\.ticker===symbol\)/);
+ assert.match(provider,/slice\(0,FOUR_H_BATCH_SIZE\)/);
  assert.match(provider,/timezone:"UTC"/);assert.match(provider,/outputsize:"1200"/);
  const pilot=provider.split("export async function refreshTechnicalPilot")[1].split("const cachedFourH")[0];
  assert.doesNotMatch(pilot,/readFourH|cachedFourH/);
