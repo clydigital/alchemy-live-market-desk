@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { X_WIRE_PROVIDER_PAGE_SIZE, parseFxTimeline, xWireRequestWindow, xWireRecoveryAnchor, xWireFreshCheckComplete, xWireNeedsRetry, X_WIRE_HISTORICAL_GAP_ERROR, xWireSearchFallbackUrl } from "../lib/x-wire-pagination.ts";
+import { X_WIRE_PROVIDER_PAGE_SIZE, parseFxTimeline, xWireRequestWindow, xWireRecoveryAnchor, xWireFreshCheckComplete, xWireNeedsRetry, X_WIRE_HISTORICAL_GAP_ERROR, xWireSearchFallbackUrl, xWireCompletionCheckpoint } from "../lib/x-wire-pagination.ts";
 import { blueDeskHostAccess } from "../lib/blue-desk-host.ts";
 
 const now="2026-10-23T06:00:00.000Z";
@@ -337,4 +337,20 @@ test("existing authorised Research Gap handoff slots also perform due-only X ret
  assert.match(source,/body.status==="completed"/);
  assert.match(source,/x_wire_extra_due_retry/);
  assert.doesNotMatch(source,/runXWireDurable\(/);
+});
+
+test("resumed cursor completion cannot claim the retry time as fresh head coverage",()=>{
+ const retry="2026-11-29T14:08:18.780Z";
+ const previous="2026-11-28T04:03:07.985Z";
+ const window=xWireRequestWindow(retry,previous,"saved-cursor","2026-11-28T03:33:07.985Z");
+ assert.equal(window.resumed,true);
+ assert.equal(xWireCompletionCheckpoint(retry,window,previous),"2026-11-28T06:03:07.985Z");
+ assert.equal(xWireCompletionCheckpoint(retry,window,"2026-11-28T09:00:00Z"),"2026-11-28T09:00:00.000Z");
+ const fresh=xWireRequestWindow(retry,previous,null,null);
+ assert.equal(xWireCompletionCheckpoint(retry,fresh,previous),retry);
+ assert.equal(xWireNeedsRetry({health:"partial",last_completed_at:retry,last_error:"Continuation completed; fresh head pending",page_cursor:null},new Date(retry),2.5),true);
+ const wire=readFileSync(new URL("../lib/x-wire-durable.ts",import.meta.url),"utf8");
+ assert.match(wire,/last_completed_at:completedAt/);
+ assert.match(wire,/next_attempt_at:plus\(now,window\.resumed\?5:30\)/);
+ assert.match(wire,/health:window\.resumed\|\|parsed\.malformed\|\|unresolvedGap\?"partial":"healthy"/);
 });

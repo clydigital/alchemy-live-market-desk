@@ -158,3 +158,19 @@ export function xWireNextState(nextCursor:string|null, pagesRead:number, pageLim
   if(pagesRead>=pageLimit)return {complete:false,nextCursor};
   return {complete:false,nextCursor};
 }
+
+
+/** A continuation proves the old window, not the timeline head at retry time.
+ * Existing cursors have no stored head timestamp. The original request was
+ * at least lookbackHours after its start, so that is the conservative bound.
+ * Keep any previously proven checkpoint; never infer a later one from posts
+ * found by search or from the retry invocation clock. */
+export function xWireCompletionCheckpoint(nowIso:string,window:{startAt:string;resumed:boolean},previous:string|null,lookbackHours=2.5):string {
+ const now=Date.parse(nowIso);
+ if(!window.resumed)return nowIso;
+ const start=Date.parse(window.startAt);
+ const prior=Date.parse(previous||"");
+ if(!Number.isFinite(now)||!Number.isFinite(start)||start>now||!Number.isFinite(lookbackHours)||lookbackHours<0)throw Error("Invalid X completion window");
+ const safe=Math.min(now,start+lookbackHours*3_600_000);
+ return new Date(Math.max(safe,Number.isFinite(prior)&&prior<=now?prior:0)).toISOString();
+}
