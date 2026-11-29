@@ -116,7 +116,7 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
       getCompletedOfficialMacroNews(now,18,7).catch(()=>{radarNewsReads.officialMacro=false;return [];}),
     ]).then(([press,macroActuals])=>[...press,...macroActuals]),
     getPublishedMacroPulseBriefs(2).catch(() => []),
-    getSourceDatedBreadth(true).catch(() => ({series:[],retrievalStatus:"fallback" as const})),
+    getSourceDatedBreadth(true).catch(() => ({series:[],retrievalStatus:"fallback" as const,publicSp500:undefined})),
     readPublicUsJobs().catch(() => null),
     readTreasuryLedger(), // same cached ledger already consumed by the market monitor
     getBluebellyAbsorptionHealth(now),
@@ -173,7 +173,7 @@ export default async function BlueDeskPage({ searchParams }: { searchParams?: Pr
   const marketCompass=buildMarketCompassSummary(marketComparisons,now);
   const investorMindset=buildInvestorMindsetSnapshot(marketRows,marketComparisons,marketCompass,verifiedNews,now);
   const investorThemes=buildInvestorResearchThemes(recentNews,observations,now);
-  const breadth50=calculateHomeBreadthRow(breadthFeed.series.find(s=>s.symbol==="S5FI"),now);
+  const breadth50=calculateHomeBreadthRow(breadthFeed.series.find(s=>s.symbol==="S5FI"),now,breadthFeed.publicSp500);
   const marketTypes=["Major Index","Rates","FX","Energy","Metal","AI / Semis"] as const;
   // A stored last price is not a fresh quote. Allow a weekend/holiday window,
   // but never show future timestamps, monthly values or data older than 7 days.
