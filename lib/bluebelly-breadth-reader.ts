@@ -47,7 +47,7 @@ const readResearchBreadthForSession=unstable_cache(async(session:string|null)=>{
  return readResearchHistory(new Date());
 },["bluebelly-authorized-breadth-history-v2-session"],{revalidate:7200});
 
-export async function getSourceDatedBreadth(includeResearchHistory=false):Promise<{series:BreadthSeries[];retrievalStatus:"refreshed"|"fallback"|"mixed";researchHistory?:boolean}>{
+export async function getSourceDatedBreadth(includeResearchHistory=false):Promise<{series:BreadthSeries[];retrievalStatus:"refreshed"|"fallback"|"mixed";researchHistory?:boolean;publicSp500?:BreadthSeries}>{
  const now=new Date();
  const researchAllowed=includeResearchHistory&&await authorizedResearchHistory();
  const session=expectedHomeEtfSession(now);
@@ -59,7 +59,8 @@ export async function getSourceDatedBreadth(includeResearchHistory=false):Promis
   if(!previous||series.points.at(-1)!.date>=previous.points.at(-1)!.date)merged.set(series.symbol,series);
  }
  console.info(JSON.stringify({event:"bluebelly_shared_breadth_session_health",expected:session,publicSources:[...(freshProxy??[]),...freshHistory].map(s=>({symbol:s.symbol,day:s.points.at(-1)?.date??null,points:s.points.length,publicHeatmap5d:s.publicHeatmapChange5d??null})),selected:[...merged.values()].map(s=>({symbol:s.symbol,day:s.points.at(-1)?.date??null,points:s.points.length}))}));
- if(research.length)return {series:[...merged.values()],retrievalStatus:"refreshed",researchHistory:true};
- if(freshProxy?.length||freshHistory.length)return {series:[...merged.values()],retrievalStatus:freshProxy?.length&&freshHistory.length===2?"refreshed":"mixed"};
+ const publicSp500=freshProxy?.find(s=>s.symbol==="S5FI");
+ if(research.length)return {publicSp500,series:[...merged.values()],retrievalStatus:"refreshed",researchHistory:true};
+ if(freshProxy?.length||freshHistory.length)return {publicSp500,series:[...merged.values()],retrievalStatus:freshProxy?.length&&freshHistory.length===2?"refreshed":"mixed"};
  return {series:[...merged.values()],retrievalStatus:"fallback"};
 }
