@@ -10,7 +10,7 @@ test("private tools default to sources, retaining legacy manual query entry poin
   assert.match(page,/href="\/market-tools\?check=providers"/);
 });
 test("owner checks precede private reads and provider tests remain opt-in",()=>{
-  const gate=page.indexOf("if(!access.ok)return");
+  const gate=page.indexOf("if(!access.ok&&!publicTechnical)return");
   assert.ok(gate>0);
   for(const expression of ["await readTechnicalSnapshot(ticker)","await readFourH(options.fourh)","getMarketData().catch","getMarketMonitor().catch","getMarketToolsProviderReadiness().catch","loadExtras().catch"]){
     assert.ok(page.indexOf(expression)>gate,expression);
@@ -19,7 +19,14 @@ test("owner checks precede private reads and provider tests remain opt-in",()=>{
   assert.match(page,/relationshipView \? getMarketData/);
   assert.match(page,/relationshipView\|\|intakeView \? getMarketMonitor/);
   assert.match(page,/relationshipView \? loadExtras/);
-  assert.match(page,/view==="technical"&&options.technical&&!options.fourh\?await readTechnicalSnapshot/);
+  assert.match(page,/const publicTechnical=scannerView\|\|view==="technical"/);
+  assert.match(page,/if\(scannerView&&access.ok\)/);
+  assert.match(page,/access\.ok&&view==="technical"&&options.technical&&!options.fourh\?await readTechnicalSnapshot/);
+  assert.match(page,/access\.ok&&activeBatch\?await readFourHWatch/);
+  assert.match(page,/access\.ok&&view==="technical"&&typeof options.fourh==="string"\?await readFourH/);
+  assert.match(page,/access\.ok&&view==="technical"&&typeof options.technical==="string"\?await readFourH/);
+  assert.match(page,/const batchCount=access.ok\?Math.ceil\(scanSymbols.length\/6\):0/);
+  assert.match(page,/view==="technical"\?\(access.ok\?<OwnerTechnicalLevels/);
 });
 test("focused views link canonical pages without a fabricated idea count",()=>{
   for(const link of ["/markets?mode=risk","/markets?mode=compare","/markets?mode=watch","/owner/research","/my-reports"]){

@@ -1,0 +1,7 @@
+# Public equity recovery and final projection — 29 Nov 2026
+
+Production logs during the 27 Nov completed-session weekend showed repeat recoveries of the fixed public canaries NVDA, AMD, AAPL, MSFT, TSLA, AVGO, MU, ORCL, CI, DELL, PWR and TTWO, with some regions timing out and AVB/EQR sparse or behind. Move only the seven canaries already served by existing extra equity requests to their proven Yahoo secondary-history primary path. Retain the five base-only canaries in the existing bounded fallback path. The seven switched routes use the existing five-year history and Nasdaq fallback; no change to provider concurrency, batch budgets, 17-slot recovery cap, schedule, storage, data access or public universe.
+
+Final equity API receipt distinguishes missing eligible rows from conflicting latest-session quotes; logs the underlying market monitor clock separately from projection generation time, and counts verified US READY anchors separately from general technical coverage. Matching latest-session prices prefer one verified deeper source row; conflicting same-session prices still fail closed. No merging of histories, no private memberships, no investment advice. Existing cache keys versioned once for routing policy change.
+
+Acceptance: CI, preview and production check; two consistent completed-session API reads and final projection receipts, not fetch logs alone. Do not claim all-universe recovery or D/W/M readiness. Expand the public editorial universe only after reliability and provider budget review; private discovery remains private.

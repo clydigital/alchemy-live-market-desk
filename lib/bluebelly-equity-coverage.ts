@@ -15,7 +15,9 @@ export type PublicEquityCoverage={
  rows:PublicEquityCoverageRow[];disclaimer:string;
  /** Additive diagnostics only: dated observations are not a latest-session claim.
   * Counts include property identities for measurement coverage, not PS alerts. */
- quality?:{expectedUsSession:string|null;latestUs:number;behindUs:number;unavailableUs:number;datedLocal:number;technical:{key:string;ready:number;indicative:number;unavailable:number}[]};
+ quality?:{expectedUsSession:string|null;latestUs:number;behindUs:number;unavailableUs:number;datedLocal:number;technical:{key:string;ready:number;indicative:number;unavailable:number}[];
+  usUnavailableReasons?:{noEligibleRow:number;conflictingLatestPrice:number};
+  verifiedUsTechnical?:{key:string;ready:number}[]};
 };
 function eligible(row:MarketMonitorRow,spec:StockIdentity,now:Date):boolean{
  if(row.frequency!=="daily"||row.symbol.toUpperCase()!==spec.ticker||!row.asOf
@@ -29,6 +31,22 @@ function eligible(row:MarketMonitorRow,spec:StockIdentity,now:Date):boolean{
   return u.protocol==="https:"&&!u.username&&!u.password&&!!row.sourceName;
  }catch{return false;}
 }
+/** For matching latest-session closes, select a whole source row, not a
+ * stitched quote/EMA. Prefer verified sessions and more READY W/M context.
+ * A conflicting latest price is always rejected before this tie-break. */
+function scanQuality(row:MarketMonitorRow,expected:string|null):number[]{
+ const scan=row.emaScan?.asOf===row.asOf?row.emaScan:null;
+ if(!scan)return [0,0,0,0];
+ const q=scan.recentSessionQuality;
+ const verified=expected!==null&&row.asOf===expected&&q?.status==="VERIFIED"&&q.expectedSession===expected&&q.missingSessions.length===0&&q.unexpectedSessions.length===0;
+ const ready=scan.observations.filter(o=>o.warmup==="READY"&&o.asOf===row.asOf);
+ return [verified?1:0,ready.filter(o=>o.frame!=="D").length,ready.length,Math.max(0,...scan.observations.map(o=>o.sampleCount??0))];
+}
+function preferMatchingRow(a:MarketMonitorRow,b:MarketMonitorRow,expected:string|null):number{
+ const qa=scanQuality(a,expected),qb=scanQuality(b,expected);
+ for(let i=0;i<qa.length;i++)if(qa[i]!==qb[i])return qb[i]-qa[i];
+ return a.sourceUrl.localeCompare(b.sourceUrl)||(a.id??"").localeCompare(b.id??"");
+}
 /** Market tracker, not portfolio authority. All rows are bounded public symbols.
  * Never infer security membership from user's private account.
  */
@@ -41,10 +59,17 @@ export function projectPublicEquityCoverage(
   const list=observed.get(ticker)??[];list.push(raw);observed.set(ticker,list);
  }
  const expected=expectedHomeEtfSession(now);
+ const usUnavailableReasons={noEligibleRow:0,conflictingLatestPrice:0};
  const projected:PublicEquityCoverageRow[]=BLUEBELLY_STOCK_UNIVERSE.map(spec=>{
   const candidates=(observed.get(spec.ticker)??[]).filter(r=>eligible(r,spec,now)).sort((a,b)=>b.asOf!.localeCompare(a.asOf!));
-  const row=candidates[0];
-  const conflict=!!row&&candidates.some(r=>r.asOf===row.asOf&&Math.abs(r.last!-row.last!)>Math.max(0.000001,Math.abs(row.last!)*0.000001));
+  const newest=candidates[0];
+  const latest=newest?candidates.filter(r=>r.asOf===newest.asOf):[];
+  // Check the full range so chained near-equal prices cannot hide disagreement.
+  const min=latest.length?Math.min(...latest.map(r=>r.last!)):0;
+  const max=latest.length?Math.max(...latest.map(r=>r.last!)):0;
+  const conflict=!!newest&&max-min>Math.max(0.000001,Math.abs(min)*0.000001);
+  const row=!conflict?latest.sort((a,b)=>preferMatchingRow(a,b,spec.region==="US"?expected:null))[0]:undefined;
+  if(spec.region==="US"){if(conflict)usUnavailableReasons.conflictingLatestPrice++;else if(!row)usUnavailableReasons.noEligibleRow++;}
   const ok=!!row&&!conflict;
   return {ticker:spec.ticker,company:spec.company,region:spec.region,exchange:spec.exchange,
    currency:spec.currency,timeZone:spec.timeZone,priority:spec.priority,theme:spec.theme,
@@ -63,7 +88,9 @@ export function projectPublicEquityCoverage(
   const ready=observations.filter(o=>o.warmup==="READY").length,indicative=observations.filter(o=>o.warmup==="SHORT_WARMUP").length;
   return {key:frame+period,ready,indicative,unavailable:coverage.total-ready-indicative};
  }));
- const quality={expectedUsSession:expected,latestUs:projected.filter(r=>r.sessionFreshness==="LATEST_COMPLETED_US_SESSION").length,behindUs:projected.filter(r=>r.sessionFreshness==="BEHIND_US_SESSION").length,unavailableUs:projected.filter(r=>r.region==="US"&&r.status!=="SOURCE_DATED").length,datedLocal:projected.filter(r=>r.sessionFreshness==="LOCAL_SESSION_DATED").length,technical};
+ const verifiedUs=projected.filter(r=>r.region==="US"&&r.sessionFreshness==="LATEST_COMPLETED_US_SESSION"&&r.emaScan?.recentSessionQuality?.status==="VERIFIED"&&r.emaScan.recentSessionQuality.expectedSession===expected&&r.emaScan.recentSessionQuality.missingSessions.length===0&&r.emaScan.recentSessionQuality.unexpectedSessions.length===0);
+ const verifiedUsTechnical=(["D","W","M"] as const).flatMap(frame=>[20,50,100,200].map(period=>({key:frame+period,ready:verifiedUs.filter(r=>r.emaScan?.observations.some(o=>o.frame===frame&&o.period===period&&o.warmup==="READY"&&o.asOf===r.asOf)).length})));
+ const quality={usUnavailableReasons,verifiedUsTechnical,expectedUsSession:expected,latestUs:projected.filter(r=>r.sessionFreshness==="LATEST_COMPLETED_US_SESSION").length,behindUs:projected.filter(r=>r.sessionFreshness==="BEHIND_US_SESSION").length,unavailableUs:projected.filter(r=>r.region==="US"&&r.status!=="SOURCE_DATED").length,datedLocal:projected.filter(r=>r.sessionFreshness==="LOCAL_SESSION_DATED").length,technical};
  return {contractVersion:"bluebelly-equity-coverage/1",source:"Bluebelly public market monitor",
   asOf:now.toISOString().slice(0,10),generatedAt:now.toISOString(),
   coverage:{tracked:coverage.total,US:coverage.byRegion.US,EU:coverage.byRegion.EU,ASIA:coverage.byRegion.ASIA,
