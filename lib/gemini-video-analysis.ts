@@ -108,7 +108,7 @@ function validatePublicYouTubeUrl(rawUrl: string): string {
   }
 }
 
-function defaultRunner(apiKey: string): GeminiVideoInteractionRunner {
+export function createGeminiVideoInteractionRunner(apiKey: string): GeminiVideoInteractionRunner {
   const ai = new GoogleGenAI({ apiKey });
   return async ({ model, url, prompt, responseSchema, signal }) => {
     const response = await ai.interactions.create({
@@ -192,7 +192,7 @@ export async function analysePublicYouTubeVideo(
   const model = input.model?.trim() || process.env.GEMINI_VIDEO_MODEL?.trim() || DEFAULT_MODEL;
   const timeoutMs = Math.max(1, Math.min(options.timeoutMs ?? DEFAULT_GEMINI_VIDEO_ANALYSIS_TIMEOUT_MS, 120_000));
   const response = await runWithTimeout(
-    options.runInteraction || defaultRunner(apiKey),
+    options.runInteraction || createGeminiVideoInteractionRunner(apiKey),
     {
       model,
       url,
