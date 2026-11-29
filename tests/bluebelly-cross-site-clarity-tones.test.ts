@@ -69,3 +69,18 @@ test("Power Stack research readiness is differentiated without claiming an actio
  for(const t of ["risk","pending","research"])assert.ok(css.includes(`.card[data-idea-tone="${t}"]`),t);
  assert.doesNotMatch(file,/\.insert\(|\.upsert\(|positions\.update\(/);
 });
+
+test("homepage tape exposes independent price evidence, market routes and Brent futures chart",()=>{
+ const page=read("components/blue-desk/MarketConditionsBoard.tsx");
+ const tape=page.slice(page.indexOf("function TapeCard"),page.indexOf("function FractionCard"));
+ assert.match(tape,/<article className=\{s.card\}/);
+ assert.match(tape,/href=\{row.sourceUrl\}/);
+ assert.match(tape,/BRENT SPOT/);
+ assert.match(tape,/WTI SPOT/);
+ assert.match(tape,/BRENT FUTURES CHART/);
+ assert.match(tape,/finance\.yahoo\.com\/quote\/BZ%3DF\/history\//);
+ assert.match(tape,/Last reported · not current/);
+ assert.match(page,/markets\?group=energy/);
+ assert.match(page,/researchHref=\{go\("\/blue-desk\/hormuz"\)\}/);
+ assert.match(page,/futures chart is a separate external reference, not the gauge input/);
+});
