@@ -1,4 +1,5 @@
 import {expectedCompletedUsWeekdaySessionDay} from "./bluebelly-daily-report-session.ts";
+import {activeListingHistoryStart} from "./bluebelly-equity-universe.ts";
 import {scheduledUsEquityCloseHourET} from "./bluebelly-us-equity-trading-calendar.ts";
 
 /** Bounded delayed secondary fallback for the existing homepage ETF tape only.
@@ -6,9 +7,9 @@ import {scheduledUsEquityCloseHourET} from "./bluebelly-us-equity-trading-calend
 export const XL_FALLBACK_ETFS = ["XLB","XLC","XLE","XLF","XLI","XLK","XLP","XLRE","XLU","XLV","XLY"] as const;
 export const HOME_ETFS = ["SPY","RSP","QQQ","SMH","SOXX",...XL_FALLBACK_ETFS] as const;
 export type HomeEtf = typeof HOME_ETFS[number];
-// Fixed public instrument list: 13 bond ETFs, DIA/IWM, and two missing REITs.
-export const US_REPAIR_SYMBOLS=["AVB","EQR","SGOV","USFR","SHY","IEF","TLH","TLT","TIP","AGG","GOVT","LQD","HYG","EDV","ZROZ","DIA","IWM"] as const;
-const REPAIR_EQUITIES=new Set<string>(["AVB","EQR"]);
+// Fixed public instrument list: 13 bond ETFs, DIA/IWM, and the verified successor REIT.
+export const US_REPAIR_SYMBOLS=["VMRK","SGOV","USFR","SHY","IEF","TLH","TLT","TIP","AGG","GOVT","LQD","HYG","EDV","ZROZ","DIA","IWM"] as const;
+const REPAIR_EQUITIES=new Set<string>(["VMRK"]);
 // These 15 ETFs recovered in production on 25 Nov. Route their existing
 // primary request to that source, not a second polling lane.
 export const PREFERRED_US_ETFS=US_REPAIR_SYMBOLS.filter(s=>!REPAIR_EQUITIES.has(s));
@@ -21,7 +22,7 @@ export const PREFERRED_US_EQUITIES=["XOM","CVX","GRAB","BWXT","OKLO","SMR","ENPH
 // base-only instruments remain in bounded recovery. No new polling lane.
 export const PROMOTED_US_EQUITY_CANARIES=["AVGO","MU","ORCL","CI","DELL","PWR","TTWO"] as const;
 export function preferUsEquitySecondaryPrimary(symbol:string):boolean{
- return (PREFERRED_US_EQUITIES as readonly string[]).includes(symbol)
+ return symbol==="VMRK"||(PREFERRED_US_EQUITIES as readonly string[]).includes(symbol)
   ||(PROMOTED_US_EQUITY_CANARIES as readonly string[]).includes(symbol);
 }
 export const US_RECOVERY_BATCH_LIMIT=17;
@@ -93,7 +94,7 @@ function parseUsListedChart(payload:unknown,symbol:string,kind:"ETF"|"EQUITY",no
   const parts=dayFormat.formatToParts(new Date(stamp*1000));
   const p=(key:string)=>parts.find(x=>x.type===key)?.value??"";
   const day=p("year")+"-"+p("month")+"-"+p("day");
-  if(day>expected||scheduledUsEquityCloseHourET(day)===null)continue;
+  if(day>expected||scheduledUsEquityCloseHourET(day)===null||(activeListingHistoryStart(symbol)??"")>day)continue;
   if(byDay.has(day))throw Error("Duplicate ETF daily session");
   const bar:EtfBar={time:Date.parse(day+"T00:00:00Z")/1000,close};
   // Preserve available OHLCV on switched equity routes; missing or incoherent
@@ -150,10 +151,10 @@ export async function fetchUsRepairHistory(symbol:string,now:Date,budget:AbortSi
  return fetchSessionChart(symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,budget,fetcher,revalidate);
 }
 export async function fetchUsEquityCanaryHistory(symbol:string,now:Date,budget:AbortSignal,fetcher:typeof fetch=fetch,revalidate=3600){
- if(!isEquityCanary(symbol)&&!(PREFERRED_US_EQUITIES as readonly string[]).includes(symbol))throw Error("Equity canary not allowlisted");
+ if(symbol!=="VMRK"&&!isEquityCanary(symbol)&&!(PREFERRED_US_EQUITIES as readonly string[]).includes(symbol))throw Error("Equity canary not allowlisted");
  // One existing request, longer history only for the already-proven equity pilot.
  const preferred=(PREFERRED_US_EQUITIES as readonly string[]).includes(symbol);
- const result=await fetchSessionChart(symbol,"EQUITY",now,budget,fetcher,revalidate,preferred?US_PREFERRED_HISTORY_DAYS:US_EQUITY_CANARY_HISTORY_DAYS,preferred?US_PREFERRED_MAX_BARS:US_EQUITY_CANARY_MAX_BARS);
+ const result=await fetchSessionChart(symbol,"EQUITY",now,budget,fetcher,revalidate,symbol==="VMRK"?365:preferred?US_PREFERRED_HISTORY_DAYS:US_EQUITY_CANARY_HISTORY_DAYS,symbol==="VMRK"?400:preferred?US_PREFERRED_MAX_BARS:US_EQUITY_CANARY_MAX_BARS);
  // A 1/3/5 session tracker must not silently treat missing sessions as observations.
  const recent=new Set(result.points.slice(-6).map(p=>new Date(p.time*1000).toISOString().slice(0,10)));
  let t=result.points.at(-1)!.time*1000;

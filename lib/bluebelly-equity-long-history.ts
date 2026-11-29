@@ -1,4 +1,4 @@
-import type {StockIdentity} from "./bluebelly-equity-universe.ts";
+import {activeListingHistoryStart,type StockIdentity} from "./bluebelly-equity-universe.ts";
 import {scanEquityEma,type EmaPoint,type EquityEmaScan} from "./bluebelly-equity-ema.ts";
 import {expectedHomeEtfSession} from "./bluebelly-home-etf-history.ts";
 import {scheduledUsEquityCloseHourET,usEquitySessionCalendarBasis} from "./bluebelly-us-equity-trading-calendar.ts";
@@ -24,6 +24,7 @@ export function parseLongEquityHistory(payload:unknown,spec:StockIdentity,now:Da
   const t=timestamps[i],v=closes[i];
   if(typeof t!=="number"||!Number.isFinite(t)||t<=0||t>now.getTime()/1000||typeof v!=="number"||!Number.isFinite(v)||v<=0)continue;
   const d=localDay(t,spec.timeZone);
+  if((activeListingHistoryStart(spec.providerSymbol)??"")>d)continue;
   if(spec.region==="US"?d>expected!||scheduledUsEquityCloseHourET(d)===null:d>today||d===today&&(Number(clock.hour)<18||clock.weekday==="Sat"||clock.weekday==="Sun"))continue;
   if(result.has(d))throw Error("Duplicate daily history session");
   result.set(d,{time:Date.parse(d+"T00:00:00Z")/1000,close:v});

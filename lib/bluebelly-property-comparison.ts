@@ -59,7 +59,7 @@ const RECEIPTS:readonly Receipt[]=[
  q("gross_margin",24.8,"Home sale gross margin, not consolidated operating margin")],
  guidance:"Reported backlog value $6.4bn, +3% YoY. Management cited mortgage-rate and affordability pressures; no comparable cancellation rate or incentive metric captured in this receipt."}
 ];
-const REITS=new Set(["MAA","INVH","ESS","CPT","AMH","O","PLD","AVB","EQR","VICI","DLR","EQIX","WELL"]);
+const REITS=new Set(["MAA","INVH","ESS","CPT","AMH","O","PLD","VMRK","VICI","DLR","EQIX","WELL"]);
 const BUILDERS=new Set(["TOL","PHM","NVR","DHI","LEN"]);
 export function propertyComparison(tickers:readonly string[],now=new Date()){
  const t=now.getTime();

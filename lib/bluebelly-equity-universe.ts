@@ -57,8 +57,7 @@ export const BLUEBELLY_STOCK_UNIVERSE:readonly StockIdentity[]=Object.freeze([
  us("FAF","First American Financial","REAL_ESTATE","SECONDARY"),
  us("ELS","Equity LifeStyle Properties","REAL_ESTATE","SECONDARY"),
  us("SUI","Sun Communities","REAL_ESTATE","SECONDARY"),
- us("AVB","AvalonBay Communities","REAL_ESTATE","SECONDARY"),
- us("EQR","Equity Residential","REAL_ESTATE","SECONDARY"),
+ {...us("VMRK","Vivmark Residential","REAL_ESTATE","SECONDARY"),exchange:"NYSE"},
  us("WELL","Welltower","REAL_ESTATE","SECONDARY"),
  us("VICI","VICI Properties","REAL_ESTATE","SECONDARY"),
  us("DLR","Digital Realty","REAL_ESTATE","SECONDARY"),
@@ -182,3 +181,9 @@ export const ADDITIONAL_US_STOCKS:readonly StockIdentity[]=BLUEBELLY_STOCK_UNIVE
 export const EUROPE_STOCKS:readonly StockIdentity[]=BLUEBELLY_STOCK_UNIVERSE.filter(x=>x.region==="EU");
 
 export const ASIA_STOCKS:readonly StockIdentity[]=BLUEBELLY_STOCK_UNIVERSE.filter(x=>x.region==="ASIA");
+
+/** Verified listing lifecycle; retired identities are historical only, never auto-aliased.
+ * Issuer completion notice: https://investors.vivmarkresidential.com/news-events/press-releases/detail/113/vivmark-residential-launches-as-one-of-the-countrys-leading-real-estate-companies
+ */
+export const RETIRED_US_LISTINGS=Object.freeze({AVB:{successor:"VMRK",mergerEffectiveDay:"2026-08-17"},EQR:{successor:"VMRK",mergerEffectiveDay:"2026-08-17"}});
+export function activeListingHistoryStart(symbol:string):string|null{return symbol.toUpperCase()==="VMRK"?"2026-08-18":null;}

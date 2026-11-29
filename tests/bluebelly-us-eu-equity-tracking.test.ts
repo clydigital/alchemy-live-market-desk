@@ -16,7 +16,7 @@ function exampleChart(ticker:string,currency:string,days:string[],closes:number[
 }
 test("stock roster is public curated, uniquely keyed and accurately disambiguated",()=>{
  const c=stockUniverseCoverage();
- assert.deepEqual(c,{total:155,byRegion:{US:124,EU:12,ASIA:19}});
+ assert.deepEqual(c,{total:154,byRegion:{US:123,EU:12,ASIA:19}});
  assert.equal(BLUEBELLY_STOCK_UNIVERSE.length,new Set(BLUEBELLY_STOCK_UNIVERSE.map(x=>x.ticker)).size);
  assert.equal(BLUEBELLY_STOCK_UNIVERSE.length,new Set(BLUEBELLY_STOCK_UNIVERSE.map(x=>x.monitorId)).size);
  for(const ticker of ["MAA","TOL","PHM","INVH","ESS","CPT","AMH","NVR","JLL","CBRE","RKT"]){
@@ -76,7 +76,7 @@ test("public coverage excludes expired source dates and never reveals any user p
  const wrongCurrency={...row,currency:"USD"} as MarketMonitorRow;
  const accepted=projectPublicEquityCoverage([row],now),expired=projectPublicEquityCoverage([stale],now);
  assert.equal(accepted.contractVersion,"bluebelly-equity-coverage/1");
- assert.equal(accepted.coverage.tracked,155);
+ assert.equal(accepted.coverage.tracked,154);
  assert.equal(accepted.coverage.sourceDated,1);
  assert.equal(accepted.rows.find(x=>x.ticker==="ASML.AS")?.price,1025);
  assert.equal(expired.rows.find(x=>x.ticker==="ASML.AS")?.price,null);
