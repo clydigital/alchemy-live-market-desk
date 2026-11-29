@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {buildScannerAssets,projectPrivateSymbols,scannerSignals,classifyBand,dailyBandCell,matchesScannerGroup,fourHBandCells,matchesBandSort,type ScanAsset} from "../lib/technical-market-scanner.ts";
+import {buildScannerAssets,projectPrivateSymbols,scannerSignals,classifyBand,dailyBandCell,matchesScannerGroup,fourHBandCells,matchesBandSort,scannerRowMatches,type ScanAsset} from "../lib/technical-market-scanner.ts";
 import {lastBandExit} from "../lib/ema-last-band-exit.ts";
 import type {EmaObservation} from "../lib/bluebelly-equity-ema.ts";
 test("owner membership aliases, deduplication, and archive intent do not invent a live position",()=>{
@@ -73,4 +73,13 @@ test("inside direction remembers the last actual outward exit, not the reentry o
  assert.equal(matchesBandSort({...cell,state:"Exiting ↑",position:"Above"},"Exiting Up"),true);
  assert.equal(matchesBandSort({...cell,state:"Approaching ↓"},"Approaching Down"),true);
  assert.equal(matchesBandSort({...cell,lastExit:null},"Inside (down)"),false);
+});
+
+test("scanner timeframe and EMA filters require a matching reading, default retains unavailable rows",()=>{
+ const all={period:"All",frame:"All",sort:"All",position:"All",side:"All"} as const;
+ assert.equal(scannerRowMatches(0,all),true);
+ for(const filter of [{frame:"4H"},{period:"200"},{sort:"Exiting Down" as const},{position:"Inside"},{side:"Below"}]){
+  assert.equal(scannerRowMatches(0,{...all,...filter}),false);
+  assert.equal(scannerRowMatches(1,{...all,...filter}),true);
+ }
 });

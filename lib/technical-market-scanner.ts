@@ -145,3 +145,9 @@ export function matchesBandSort(c:BandCell,sort:BandSort){
  case "Inside (down)":return c.position==="Inside"&&c.lastExit?.direction==="down";
  }
 }
+
+/** Keep unavailable rows in the unfiltered universe, but require an actual
+ * matching reading whenever the user selects a band or timeframe filter. */
+export function scannerRowMatches(matchingCount:number, filters:{period:string;frame:string;sort:BandSort;position:string;side:string}):boolean{
+ return matchingCount>0 || (filters.period==="All"&&filters.frame==="All"&&filters.sort==="All"&&filters.position==="All"&&filters.side==="All");
+}
