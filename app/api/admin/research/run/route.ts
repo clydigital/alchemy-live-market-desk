@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       const receipt = { status: wire.storageHealthy ? "checked" : "unavailable", checkedAt: wire.retrievedAt,
         monitored: wire.accounts.length, healthy: wire.health.healthy,
         inaccessible: wire.health.inaccessible,
-        attempted: wire.accounts.filter(a => a.attemptedAt >= wire.retrievedAt).length };
+        attempted: wire.accounts.filter(a => Date.parse(a.attemptedAt) >= Date.parse(wire.retrievedAt)).length };
       console.info(JSON.stringify({event:"manual_x_wire_due_retry",...receipt}));
       return Response.json(receipt, {status: wire.storageHealthy ? 200 : 503, headers});
     },
