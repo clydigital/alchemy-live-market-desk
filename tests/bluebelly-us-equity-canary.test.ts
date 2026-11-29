@@ -5,7 +5,7 @@ import {planUsRecovery,US_REPAIR_SYMBOLS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREF
 test("reallocate existing 17-slot budget, preserve ETF fallback precedence",()=>{
  assert.equal(PREFERRED_US_ETFS.length,15);
  assert.equal(US_EQUITY_CANARY.length,12);
- assert.deepEqual(planUsRecovery(new Set([...US_REPAIR_SYMBOLS,...US_EQUITY_CANARY])),[...US_REPAIR_SYMBOLS]);
+ assert.deepEqual(planUsRecovery(new Set([...US_REPAIR_SYMBOLS,...US_EQUITY_CANARY])),[...US_REPAIR_SYMBOLS,US_EQUITY_CANARY[0]]);
  const available=planUsRecovery(new Set(["AVB","EQR","VMRK",...US_EQUITY_CANARY]));
  assert.equal(available.length,13);
  assert(available.length<=US_RECOVERY_BATCH_LIMIT);
