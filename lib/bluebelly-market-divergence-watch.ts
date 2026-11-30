@@ -18,6 +18,21 @@ export const MARKET_DIVERGENCE_PAIRS = [
   {id:"software-vs-chips",left:"IGV",right:"SMH",title:"Software vs semiconductors",
     question:"Is AI-related leadership shifting between software and hardware?",
     nextTest:"Check software demand, memory pricing, chip orders and free-cash-flow guidance."},
+  {id:"growth-vs-value",left:"IWF",right:"IWD",title:"Growth vs value",
+    question:"Is equity leadership rotating towards value rather than long-duration growth?",
+    nextTest:"Check relative earnings revisions, rates and sector concentration."},
+  {id:"small-vs-large",left:"IWM",right:"SPY",title:"Small caps vs large caps",
+    question:"Does recovery extend to smaller companies?",
+    nextTest:"Check small-cap breadth, refinancing and profitability."},
+  {id:"credit-vs-equities",left:"HYG",right:"SPY",title:"High-yield bonds vs equities",
+    question:"Are risky bond prices participating in the equity recovery?",
+    nextTest:"Check actual HY and IG option-adjusted spreads, duration and issuer refinancing. ETF price returns are not OAS."},
+  {id:"banks-vs-equities",left:"KRE",right:"SPY",title:"Regional banks vs equities",
+    question:"Is bank-specific stress diverging from broad equity prices?",
+    nextTest:"Check bank provisions, funding costs, lending and regulator releases."},
+  {id:"loans-vs-bonds",left:"BKLN",right:"HYG",title:"Leveraged loans vs high-yield bonds",
+    question:"Is floating-rate credit behaving differently from fixed-rate high yield?",
+    nextTest:"Check loan prices/defaults, duration, actual spreads and refinancing."},
 ] as const;
 
 export type MarketDivergenceRead = {
