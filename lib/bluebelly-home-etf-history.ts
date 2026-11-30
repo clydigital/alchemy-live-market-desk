@@ -7,6 +7,13 @@ import {scheduledUsEquityCloseHourET} from "./bluebelly-us-equity-trading-calend
 export const XL_FALLBACK_ETFS = ["XLB","XLC","XLE","XLF","XLI","XLK","XLP","XLRE","XLU","XLV","XLY"] as const;
 export const HOME_ETFS = ["SPY","RSP","QQQ","SMH","SOXX","GLD","UUP",...XL_FALLBACK_ETFS] as const;
 export type HomeEtf = typeof HOME_ETFS[number];
+// Frozen quant core: only these existing ETF routes receive deep daily history.
+// Bounded five-year window, not a universe-wide maximum-history request.
+export const QUANT_CORE_ETFS=["SPY","QQQ","SMH","IWM","GLD","XLK","XLE"] as const;
+const isQuantCore=(symbol:string)=>(QUANT_CORE_ETFS as readonly string[]).includes(symbol);
+export const QUANT_CORE_READY_BARS=1000;
+const QUANT_CORE_HISTORY_DAYS=1830;
+const QUANT_CORE_MAX_BARS=1500;
 // Fixed public instrument list: 13 bond ETFs, DIA/IWM, and the verified successor REIT.
 export const US_REPAIR_SYMBOLS=["VMRK","SGOV","USFR","SHY","IEF","TLH","TLT","TIP","AGG","GOVT","LQD","HYG","EDV","ZROZ","DIA","IWM"] as const;
 // Public divergence ETF routes; reuse existing primary calls and repair budget.
@@ -34,6 +41,32 @@ export function planUsRecovery(behind:ReadonlySet<string>):string[]{
 }
 const isEquityCanary=(symbol:string)=>(US_EQUITY_CANARY as readonly string[]).includes(symbol);
 export type EtfBar = {time:number;close:number;open?:number;high?:number;low?:number;volume?:number};
+type CloseBar={time:number;close:number};
+const historyDay=(bar:CloseBar|undefined)=>bar?new Date(bar.time*1000).toISOString().slice(0,10):null;
+/** Only one existing cached ETF route per core symbol; fresh short history is a
+ * distinct gap from stale price. Never request a future completed session. */
+export function homeHistoryNeedsRecovery(symbol:string,points:readonly CloseBar[],expected:string):boolean{
+ const date=historyDay(points.at(-1));
+ return !date||date<expected||(date===expected&&isQuantCore(symbol)&&points.length<QUANT_CORE_READY_BARS);
+}
+/** Replace a whole history. Same-session upgrade requires an exact cent match,
+ * ready sample count and six adjacent completed sessions; no splice or price
+ * promotion on source conflict. Existing stale-to-newer route stays intact. */
+export function canReplaceHomeHistory(symbol:string,current:readonly CloseBar[],candidate:readonly CloseBar[],expected:string):boolean{
+ const old=current.at(-1),next=candidate.at(-1),before=historyDay(old),after=historyDay(next);
+ if(!next||!after||after>expected)return false;
+ if(!old||!before||after>before)return true;
+ if(after!==before||after!==expected||!isQuantCore(symbol)||current.length>=QUANT_CORE_READY_BARS||candidate.length<QUANT_CORE_READY_BARS||Math.abs(next.close-old.close)>.010000001)return false;
+ const recent=new Set(candidate.slice(-6).map(historyDay));
+ let t=next.time*1000;
+ for(let n=0;n<6;t-=86400000){
+  const d=new Date(t).toISOString().slice(0,10);
+  if(scheduledUsEquityCloseHourET(d)===null)continue;
+  if(!recent.has(d))return false;
+  n++;
+ }
+ return true;
+}
 export function expectedHomeEtfSession(now:Date):string|null{
  // Allow 15 minutes after the scheduled close for daily-history publication.
  return expectedCompletedUsWeekdaySessionDay(new Date(now.getTime()-15*60000));
@@ -60,7 +93,7 @@ function sessionChartUrl(symbol:string,now:Date,historyDays=365):string{
 }
 export function usRepairChartUrl(symbol:string,now:Date):string{
  if(!([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS] as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
- return sessionChartUrl(symbol,now);
+ return sessionChartUrl(symbol,now,isQuantCore(symbol)?QUANT_CORE_HISTORY_DAYS:365);
 }
 export function repairFailureCode(error:unknown):string{
  const m=error instanceof Error?error.message:"";
@@ -99,9 +132,8 @@ function parseUsListedChart(payload:unknown,symbol:string,kind:"ETF"|"EQUITY",no
   if(day>expected||scheduledUsEquityCloseHourET(day)===null||(activeListingHistoryStart(symbol)??"")>day)continue;
   if(byDay.has(day))throw Error("Duplicate ETF daily session");
   const bar:EtfBar={time:Date.parse(day+"T00:00:00Z")/1000,close};
-  // Preserve available OHLCV on switched equity routes; missing or incoherent
-  // auxiliary data is omitted, not imputed from the close.
-  if(kind==="EQUITY"){
+  // Preserve coherent OHLCV on equities and core ETF routes; never impute.
+  if(kind==="EQUITY"||isQuantCore(symbol)){
    const q=record.indicators?.quote?.[0];
    const read=(series:unknown)=>Array.isArray(series)&&typeof series[i]==="number"&&Number.isFinite(series[i])?series[i] as number:null;
    const o=read(q?.open),h=read(q?.high),l=read(q?.low),v=read(q?.volume);
@@ -116,13 +148,14 @@ function parseUsListedChart(payload:unknown,symbol:string,kind:"ETF"|"EQUITY",no
  return bars;
 }
 export function parseHomeEtfChart(payload:unknown,symbol:HomeEtf,now:Date):EtfBar[]{
- return parseUsListedChart(payload,symbol,"ETF",now,(XL_FALLBACK_ETFS as readonly string[]).includes(symbol));
+ return parseUsListedChart(payload,symbol,"ETF",now,(XL_FALLBACK_ETFS as readonly string[]).includes(symbol),isQuantCore(symbol)?QUANT_CORE_MAX_BARS:400);
 }
 export async function fetchHomeEtfHistory(symbol:HomeEtf,now=new Date(),fetcher:typeof fetch=fetch){
  if(!HOME_ETFS.includes(symbol))throw Error("ETF not allowlisted");
- const response=await fetcher(sessionChartUrl(symbol,now),{
+ const core=isQuantCore(symbol);
+ const response=await fetcher(sessionChartUrl(symbol,now,core?QUANT_CORE_HISTORY_DAYS:365),{
   headers:{accept:"application/json","user-agent":"Mozilla/5.0 Bluebelly Markets Monitor"},
-  next:{revalidate:900},signal:AbortSignal.timeout(8500)});
+  next:{revalidate:core?3600:900},signal:AbortSignal.timeout(8500)});
  if(!response.ok)throw Error("Secondary ETF history unavailable");
  return {points:parseHomeEtfChart(await response.json(),symbol,now),
   sourceName:"Yahoo Finance public daily chart (secondary; delayed)",
@@ -133,7 +166,7 @@ export async function fetchHomeEtfHistory(symbol:HomeEtf,now=new Date(),fetcher:
  * admit arbitrary request-supplied instruments. */
 export function parseUsRepairChart(payload:unknown,symbol:string,now:Date):EtfBar[]{
  if(!([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS] as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
- return parseUsListedChart(payload,symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,false);
+ return parseUsListedChart(payload,symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,false,isQuantCore(symbol)?QUANT_CORE_MAX_BARS:400);
 }
 async function fetchSessionChart(symbol:string,kind:"ETF"|"EQUITY",now:Date,budget:AbortSignal,fetcher:typeof fetch,revalidate:number,historyDays=365,maxBars=400){
  const response=await fetcher(sessionChartUrl(symbol,now,historyDays),{
@@ -150,7 +183,7 @@ async function fetchSessionChart(symbol:string,kind:"ETF"|"EQUITY",now:Date,budg
 
 export async function fetchUsRepairHistory(symbol:string,now:Date,budget:AbortSignal,fetcher:typeof fetch=fetch,revalidate=3600){
  if(!([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS] as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
- return fetchSessionChart(symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,budget,fetcher,revalidate);
+ return fetchSessionChart(symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,budget,fetcher,revalidate,isQuantCore(symbol)?QUANT_CORE_HISTORY_DAYS:365,isQuantCore(symbol)?QUANT_CORE_MAX_BARS:400);
 }
 export async function fetchUsEquityCanaryHistory(symbol:string,now:Date,budget:AbortSignal,fetcher:typeof fetch=fetch,revalidate=3600){
  if(symbol!=="VMRK"&&!isEquityCanary(symbol)&&!(PREFERRED_US_EQUITIES as readonly string[]).includes(symbol))throw Error("Equity canary not allowlisted");
