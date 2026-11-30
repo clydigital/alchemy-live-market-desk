@@ -35,6 +35,8 @@ export const VERIFIED_PRODUCTION_MIGRATION_NAME_RESTAMPS: Readonly<Record<string
   private_work_html_inbox: "private_work_html_inbox_20261031",
   power_stack_owner_snapshots: "power_stack_owner_snapshots_20261101",
   scheduled_private_daily_html_fallback: "scheduled_private_daily_html_fallback_20261101",
+  // 2026-11-30 audit: exact SQL match to ledger version 20261123220217; RLS and grants verified.
+  us_econ_watch_health_runs: "us_econ_watch_health_runs_20261124",
 });
 
 type ExpectedMigration = {
