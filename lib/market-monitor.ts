@@ -1,7 +1,7 @@
 import {SCANNER_US_ETFS} from "./technical-scanner-etf-identities.ts";
 import { unstable_cache } from "next/cache";
 import {cacheMarketPayload} from "./market-payload-cache";
-import {expectedHomeEtfSession,fetchHomeEtfHistory,fetchUsRepairHistory,fetchUsEquityCanaryHistory,repairFailureCode,US_REPAIR_SYMBOLS,DIVERGENCE_REPAIR_ETFS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,preferUsEquitySecondaryPrimary,planUsRecovery,XL_FALLBACK_ETFS,type HomeEtf} from "./bluebelly-home-etf-history";
+import {expectedHomeEtfSession,fetchHomeEtfHistory,fetchUsRepairHistory,fetchUsEquityCanaryHistory,repairFailureCode,US_REPAIR_SYMBOLS,DIVERGENCE_REPAIR_ETFS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,preferUsEquitySecondaryPrimary,planUsRecovery,homeHistoryNeedsRecovery,canReplaceHomeHistory,XL_FALLBACK_ETFS,type HomeEtf} from "./bluebelly-home-etf-history";
 import {ADDITIONAL_US_STOCKS,EUROPE_STOCKS,ASIA_STOCKS,findStockIdentity,activeListingHistoryStart} from "./bluebelly-equity-universe";
 import {nasdaqCompletedSessionRange,admitNasdaqSessionDay} from "./bluebelly-nasdaq-session-range.ts";
 import {fetchEuropeanStockHistory} from "./bluebelly-europe-stock-history";
@@ -1009,11 +1009,13 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
     const current=index<0?null:rawRows[index];
     const last=current?.points.at(-1)?.time;
     const day=last?new Date(last*1000).toISOString().slice(0,10):null;
-    if(!expected||(day&&day>=expected))return;
+    if(!expected||!homeHistoryNeedsRecovery(spec.symbol,current?.points??[],expected))return;
     try{
       const fallback=await fetchHomeEtfHistory(spec.symbol as HomeEtf,now);
-      const fallbackDay=new Date(fallback.points.at(-1)!.time*1000).toISOString().slice(0,10);
-      if(day&&fallbackDay<=day)return; // retain the better existing series
+      if(!canReplaceHomeHistory(spec.symbol,current?.points??[],fallback.points,expected)){
+        if(day===expected)coverageGaps.push(spec.symbol+" long-history upgrade not verified for "+expected+".");
+        return;
+      }
       const replacement:RawSeries={
         id:spec.id,symbol:spec.symbol,label:current?.label??(spec.symbol==="GLD"?"Gold · GLD proxy":spec.symbol==="UUP"?"US Dollar · UUP proxy":spec.symbol),
         type:current?.type??(spec.symbol==="GLD"?"Metal":spec.symbol==="UUP"?"FX":(XL_FALLBACK_ETFS as readonly string[]).includes(spec.symbol)?"Sector":["SMH","SOXX"].includes(spec.symbol)?"AI / Semis":"Major Index"),
@@ -1021,6 +1023,8 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
       };
       if(index<0)rawRows.push(replacement);else rawRows[index]=replacement;
     }catch{
+      // A failed warm-up attempt must not downgrade an otherwise current price.
+      if(day===expected){coverageGaps.push(spec.symbol+" long-history warm-up unavailable for "+expected+".");return;}
       if((XL_FALLBACK_ETFS as readonly string[]).includes(spec.symbol))sectorProviderFailures.push(spec.symbol);
       coverageGaps.push(spec.symbol+" daily history is behind expected US session "+expected+".");
     }
