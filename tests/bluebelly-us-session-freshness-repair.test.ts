@@ -37,3 +37,5 @@ test("retired AVB and EQR cannot consume repair calls, and successor history sta
  await assert.rejects(()=>fetchUsRepairHistory("EQR",now,AbortSignal.timeout(1000),fetcher));
  assert.equal(requests,1);
 });
+
+test("new divergence ETFs require exact listing identity and completed session",()=>{for(const symbol of ["IGV","IWF","IWD","KRE","BKLN"]){assert.equal(parseUsRepairChart(payload(symbol,"ETF"),symbol,now).length,6);assert.throws(()=>parseUsRepairChart(payload(symbol,"EQUITY"),symbol,now));assert.throws(()=>parseUsRepairChart(payload("SPY","ETF"),symbol,now));}});
