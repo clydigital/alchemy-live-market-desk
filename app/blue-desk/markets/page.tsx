@@ -1,3 +1,4 @@
+import RegimeEconomicDrivers from "@/components/blue-desk/RegimeEconomicDrivers";
 import InstitutionalRiskMonitor from "@/components/blue-desk/InstitutionalRiskMonitor";
 import {loadVolatilityAnchors} from "@/lib/market-monitor";
 import {buildInstitutionalRisk} from "@/lib/bluebelly-institutional-risk";
@@ -241,7 +242,8 @@ export default async function BlueDeskMarketsPage({ searchParams }: Props) {
             }}/>
         </section>:null}
 
-        {mode==="compare"?<section className={`${styles.section} ${legibility.marketSection}`}
+        {mode==="compare"?<RegimeEconomicDrivers scope="compare"/>:null}
+ {mode==="compare"?<section className={`${styles.section} ${legibility.marketSection}`}
           aria-labelledby="breadth-watch-heading" data-market-breadth-watch="research-first">
           <div className={styles.sectionHead}><div>
             <p className={styles.kicker}>01 / THE HEALTH OF THE RALLY</p>
