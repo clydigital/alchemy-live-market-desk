@@ -1,9 +1,12 @@
 import {scanEquityEma} from "../lib/bluebelly-equity-ema.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planUsRecovery,US_REPAIR_SYMBOLS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,US_RECOVERY_BATCH_LIMIT,fetchUsEquityCanaryHistory} from "../lib/bluebelly-home-etf-history.ts";
+import {planUsRecovery,US_REPAIR_SYMBOLS,US_EQUITY_CANARY,PREFERRED_US_ETFS,DIVERGENCE_REPAIR_ETFS,PREFERRED_US_EQUITIES,US_RECOVERY_BATCH_LIMIT,fetchUsEquityCanaryHistory} from "../lib/bluebelly-home-etf-history.ts";
 test("reallocate existing 17-slot budget, preserve ETF fallback precedence",()=>{
- assert.equal(PREFERRED_US_ETFS.length,15);
+ assert.equal(PREFERRED_US_ETFS.length,20);
+ assert.deepEqual(DIVERGENCE_REPAIR_ETFS,["IGV","IWF","IWD","KRE","BKLN"]);
+ assert.deepEqual(planUsRecovery(new Set(DIVERGENCE_REPAIR_ETFS)),[...DIVERGENCE_REPAIR_ETFS]);
+ assert.equal(planUsRecovery(new Set([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS,...US_EQUITY_CANARY])).length,US_RECOVERY_BATCH_LIMIT);
  assert.equal(US_EQUITY_CANARY.length,12);
  assert.deepEqual(planUsRecovery(new Set([...US_REPAIR_SYMBOLS,...US_EQUITY_CANARY])),[...US_REPAIR_SYMBOLS,US_EQUITY_CANARY[0]]);
  const available=planUsRecovery(new Set(["AVB","EQR","VMRK",...US_EQUITY_CANARY]));
