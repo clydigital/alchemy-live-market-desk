@@ -22,5 +22,5 @@ test("large market caches retain existing session scopes and TTLs",()=>{
  assert.match(src,/expanded-daily-equities-v8-packed",3600/);
  assert.match(src,/targeted-us-repair-v8-packed",3600/);
  assert.match(src,/local-daily-shares-v3-packed",60\*60\*6/);
- assert.match(src,/cacheMarketPayload\(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v18-packed", 300\)/);
+ assert.match(src,/cacheMarketPayload\(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v19-packed", 300\)/);
 });

@@ -5,7 +5,7 @@ import {scheduledUsEquityCloseHourET} from "./bluebelly-us-equity-trading-calend
 /** Bounded delayed secondary fallback for the existing homepage ETF tape only.
  * Replace a whole history; never splice providers or infer a missing close. */
 export const XL_FALLBACK_ETFS = ["XLB","XLC","XLE","XLF","XLI","XLK","XLP","XLRE","XLU","XLV","XLY"] as const;
-export const HOME_ETFS = ["SPY","RSP","QQQ","SMH","SOXX",...XL_FALLBACK_ETFS] as const;
+export const HOME_ETFS = ["SPY","RSP","QQQ","SMH","SOXX","GLD","UUP",...XL_FALLBACK_ETFS] as const;
 export type HomeEtf = typeof HOME_ETFS[number];
 // Fixed public instrument list: 13 bond ETFs, DIA/IWM, and the verified successor REIT.
 export const US_REPAIR_SYMBOLS=["VMRK","SGOV","USFR","SHY","IEF","TLH","TLT","TIP","AGG","GOVT","LQD","HYG","EDV","ZROZ","DIA","IWM"] as const;

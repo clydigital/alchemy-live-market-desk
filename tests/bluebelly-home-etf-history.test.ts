@@ -51,3 +51,20 @@ test("home ETF fetch uses completed-session cache identity across Black Friday a
  assert.equal(urls[1],urls[2]);
  assert.equal(urls[2],urls[3]);
 });
+
+test("GLD and UUP use exact ETF identity and reject stale holiday histories",async()=>{
+ const current=new Date("2026-11-30T06:50:00Z");
+ assert.equal(expectedHomeEtfSession(current),"2026-11-27");
+ for(const symbol of ["GLD","UUP"] as const){
+  const p=payload();
+  p.chart.result[0].meta.symbol=symbol;
+  p.chart.result[0].timestamp=["19","20","23","24","25","27"].map(d=>Date.parse("2026-11-"+d+"T14:30:00Z")/1000);
+  const urls:string[]=[];
+  const provider=(async(url:unknown)=>{urls.push(String(url));return new Response(JSON.stringify(p),{status:200})}) as typeof fetch;
+  const result=await fetchHomeEtfHistory(symbol,current,provider);
+  assert.equal(result.points.at(-1)?.time,Date.parse("2026-11-27T00:00:00Z")/1000);
+  assert.ok(urls[0].includes("/"+symbol+"?"));
+  p.chart.result[0].timestamp.pop();p.chart.result[0].indicators.quote[0].close.pop();
+  await assert.rejects(()=>fetchHomeEtfHistory(symbol,current,provider),/behind/);
+ }
+});
