@@ -87,3 +87,14 @@ test("Rates category preserves source-gated sovereign and FedWatch tools from th
   assert.match(rates,/CME FedWatch target-rate probabilities require/);
   assert.doesNotMatch(rates,/Math\.random|Math\.sin/);
 });
+
+test("growth, small caps and credit comparisons remain source-session gated",()=>{
+ const input=[row("IWF",2,3,5),row("IWD",1,2,3),row("IWM",1,2,4),row("SPY",1,2,2),row("HYG",0,1,1),row("KRE",-1,-2,-3,"2026-11-05"),row("BKLN",0,0,0)];
+ const results=buildMarketDivergenceWatch(input,"5D");
+ assert.equal(results.find(r=>r.id==="growth-vs-value")?.gapPp,2);
+ assert.equal(results.find(r=>r.id==="small-vs-large")?.gapPp,2);
+ assert.equal(results.find(r=>r.id==="credit-vs-equities")?.gapPp,-1);
+ assert.equal(results.find(r=>r.id==="banks-vs-equities")?.status,"NOT_COMPARABLE");
+ assert.equal(results.find(r=>r.id==="loans-vs-bonds")?.gapPp,-1);
+ assert.match(results.find(r=>r.id==="credit-vs-equities")!.nextTest,/not OAS/);
+});
