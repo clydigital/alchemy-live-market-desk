@@ -80,3 +80,33 @@ test("preferred primary history reaches W100 and M20 warmup in the same bounded 
  assert.notEqual(scan.observations.find(o=>o.frame==="W"&&o.period===200)?.warmup,"READY");
  assert.notEqual(scan.observations.find(o=>o.frame==="M"&&o.period===50)?.warmup,"READY");
 });
+
+test("core ETF history uses bounded deep window and admits only matched completed-session upgrades",async()=>{
+ const {fetchHomeEtfHistory,fetchUsRepairHistory,homeHistoryNeedsRecovery,canReplaceHomeHistory,QUANT_CORE_ETFS}=await import("../lib/bluebelly-home-etf-history.ts");
+ const now=new Date("2026-11-25T22:00:00Z"),end=Date.parse("2026-11-25T14:30:00Z");
+ const {scheduledUsEquityCloseHourET}=await import("../lib/bluebelly-us-equity-trading-calendar.ts");
+ const dates=Array.from({length:1820},(_,i)=>new Date(end-(1819-i)*86400000)).filter(d=>scheduledUsEquityCloseHourET(d.toISOString().slice(0,10))!==null);
+ assert.equal(QUANT_CORE_ETFS.length,7);
+ for(const symbol of ["SPY","IWM"] as const){
+  const close=dates.map((_,i)=>100+i/100);
+  const fixture={chart:{error:null,result:[{meta:{symbol,currency:"USD",instrumentType:"ETF",exchangeTimezoneName:"America/New_York"},timestamp:dates.map(d=>+d/1000),indicators:{quote:[{close,open:close,high:close.map(v=>v+1),low:close.map(v=>v-1)}]}}]}};
+  let calls=0;
+  const fetcher=(async(url:URL|string|Request)=>{calls++;const u=new URL(String(url));assert.equal(Number(u.searchParams.get("period2"))-Number(u.searchParams.get("period1")),1831*86400);return new Response(JSON.stringify(fixture));}) as typeof fetch;
+  const row=symbol==="SPY"?await fetchHomeEtfHistory(symbol,now,fetcher):await fetchUsRepairHistory(symbol,now,AbortSignal.timeout(1000),fetcher);
+  assert.equal(calls,1);
+  assert(row.points.length>=1000&&row.points.length<=1500);
+  assert.equal(row.points.at(-1)?.open,row.points.at(-1)?.close);
+  assert.equal(scanEquityEma(row.points,"America/New_York",now)?.observations.find(o=>o.frame==="D"&&o.period===200)?.warmup,"READY");
+  const short=row.points.slice(-260),expected="2026-11-25";
+  assert(homeHistoryNeedsRecovery(symbol,short,expected));
+  assert(!homeHistoryNeedsRecovery(symbol,row.points,expected));
+  assert(!homeHistoryNeedsRecovery("XLP",short,expected));
+  assert(canReplaceHomeHistory(symbol,short,row.points,expected));
+  assert(!canReplaceHomeHistory(symbol,short,row.points.slice(-500),expected));
+  const conflict=row.points.map((v,i)=>i===row.points.length-1?{...v,close:v.close+1}:v);
+  assert(!canReplaceHomeHistory(symbol,short,conflict,expected));
+  assert(!canReplaceHomeHistory(symbol,short,row.points.filter((_,i)=>i!==row.points.length-3),expected));
+  assert(!canReplaceHomeHistory(symbol,short,row.points.slice(0,-1),expected));
+  assert(!canReplaceHomeHistory(symbol,short,row.points,"2026-11-24"));
+ }
+});
