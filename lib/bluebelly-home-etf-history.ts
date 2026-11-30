@@ -9,10 +9,12 @@ export const HOME_ETFS = ["SPY","RSP","QQQ","SMH","SOXX","GLD","UUP",...XL_FALLB
 export type HomeEtf = typeof HOME_ETFS[number];
 // Fixed public instrument list: 13 bond ETFs, DIA/IWM, and the verified successor REIT.
 export const US_REPAIR_SYMBOLS=["VMRK","SGOV","USFR","SHY","IEF","TLH","TLT","TIP","AGG","GOVT","LQD","HYG","EDV","ZROZ","DIA","IWM"] as const;
+// Public divergence ETF routes; reuse existing primary calls and repair budget.
+export const DIVERGENCE_REPAIR_ETFS=["IGV","IWF","IWD","KRE","BKLN"] as const;
 const REPAIR_EQUITIES=new Set<string>(["VMRK"]);
 // These 15 ETFs recovered in production on 25 Nov. Route their existing
 // primary request to that source, not a second polling lane.
-export const PREFERRED_US_ETFS=US_REPAIR_SYMBOLS.filter(s=>!REPAIR_EQUITIES.has(s));
+export const PREFERRED_US_ETFS=[...US_REPAIR_SYMBOLS.filter(s=>!REPAIR_EQUITIES.has(s)),...DIVERGENCE_REPAIR_ETFS];
 // Public, fixed research pilot. Never derive requests from owner holdings.
 export const US_EQUITY_CANARY=["NVDA","AMD","AAPL","MSFT","TSLA","AVGO","MU","ORCL","CI","DELL","PWR","TTWO"] as const;
 // Existing public equity routes, not new requests or owner-specific symbols.
@@ -28,7 +30,7 @@ export function preferUsEquitySecondaryPrimary(symbol:string):boolean{
 export const US_RECOVERY_BATCH_LIMIT=17;
 export function planUsRecovery(behind:ReadonlySet<string>):string[]{
  // Preserve existing missing-instrument priority; only spend unused slots on the pilot.
- return [...US_REPAIR_SYMBOLS,...US_EQUITY_CANARY,...PREFERRED_US_EQUITIES].filter(s=>behind.has(s)).slice(0,US_RECOVERY_BATCH_LIMIT);
+ return [...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS,...US_EQUITY_CANARY,...PREFERRED_US_EQUITIES].filter(s=>behind.has(s)).slice(0,US_RECOVERY_BATCH_LIMIT);
 }
 const isEquityCanary=(symbol:string)=>(US_EQUITY_CANARY as readonly string[]).includes(symbol);
 export type EtfBar = {time:number;close:number;open?:number;high?:number;low?:number;volume?:number};
@@ -57,7 +59,7 @@ function sessionChartUrl(symbol:string,now:Date,historyDays=365):string{
  return "https://query1.finance.yahoo.com/v8/finance/chart/"+symbol+"?period1="+(through-historyDays*86400)+"&period2="+(through+86400)+"&interval=1d";
 }
 export function usRepairChartUrl(symbol:string,now:Date):string{
- if(!(US_REPAIR_SYMBOLS as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
+ if(!([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS] as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
  return sessionChartUrl(symbol,now);
 }
 export function repairFailureCode(error:unknown):string{
@@ -130,7 +132,7 @@ export async function fetchHomeEtfHistory(symbol:HomeEtf,now=new Date(),fetcher:
 /** Exact listing and completed-session validation; never splice histories or
  * admit arbitrary request-supplied instruments. */
 export function parseUsRepairChart(payload:unknown,symbol:string,now:Date):EtfBar[]{
- if(!(US_REPAIR_SYMBOLS as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
+ if(!([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS] as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
  return parseUsListedChart(payload,symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,false);
 }
 async function fetchSessionChart(symbol:string,kind:"ETF"|"EQUITY",now:Date,budget:AbortSignal,fetcher:typeof fetch,revalidate:number,historyDays=365,maxBars=400){
@@ -147,7 +149,7 @@ async function fetchSessionChart(symbol:string,kind:"ETF"|"EQUITY",now:Date,budg
 }
 
 export async function fetchUsRepairHistory(symbol:string,now:Date,budget:AbortSignal,fetcher:typeof fetch=fetch,revalidate=3600){
- if(!(US_REPAIR_SYMBOLS as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
+ if(!([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS] as readonly string[]).includes(symbol))throw Error("Repair symbol not allowlisted");
  return fetchSessionChart(symbol,REPAIR_EQUITIES.has(symbol)?"EQUITY":"ETF",now,budget,fetcher,revalidate);
 }
 export async function fetchUsEquityCanaryHistory(symbol:string,now:Date,budget:AbortSignal,fetcher:typeof fetch=fetch,revalidate=3600){
