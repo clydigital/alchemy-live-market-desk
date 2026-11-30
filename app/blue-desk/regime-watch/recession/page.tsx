@@ -1,3 +1,4 @@
+import RegimeEconomicDrivers from "@/components/blue-desk/RegimeEconomicDrivers";
 import Link from "next/link";
 import {headers} from "next/headers";
 import BlueDeskHeader from "@/components/blue-desk/BlueDeskHeader";
@@ -14,6 +15,7 @@ export default async function RecessionWatch(){
  const fmt=(v:number)=>v.toLocaleString("en-US",{maximumFractionDigits:3});
  return <main className={desk.page}><BlueDeskHeader activePath="/blue-desk/regime-watch"/><div className={desk.content}>
  <header className={ui.hero}><p>REGIME WATCH / GROWTH RISK</p><h1>Recession Watch.</h1><p>Separate market deleveraging from broad economic contraction. A market sell-off or an inverted curve is not a recession verdict.</p></header>
+ <RegimeEconomicDrivers scope="recession"/>
  <section className={ui.summary}><div><strong>{data.coverage.observed}/{data.coverage.configured}</strong><small>Connected indicators inside provisional period-age window</small></div><div><strong>{data.core.eligible?data.core.negative+"/"+data.core.eligible:"Not verified"}</strong><small>Observed NBER core series declining over three months; {data.core.eligible}/{data.core.total} eligible</small></div><div><strong>Not assessed automatically</strong><small>No calibrated probability or official recession dating</small></div></section>
  <p>As of {data.asOf}. {data.coverage.registered} registered indicators; unconnected and aged series remain visible. Observation dates are not release timestamps. Current FRED vintage may contain revisions; not an ALFRED backtest. Period-age windows are provisional, not proof of latest release coverage.</p>
  <nav className={ui.nav}>{PILLARS.map((p,i)=><a key={p} href={"#pillar-"+i}>{p}</a>)}</nav>
