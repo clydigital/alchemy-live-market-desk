@@ -1,7 +1,7 @@
 import {SCANNER_US_ETFS} from "./technical-scanner-etf-identities.ts";
 import { unstable_cache } from "next/cache";
 import {cacheMarketPayload} from "./market-payload-cache";
-import {expectedHomeEtfSession,fetchHomeEtfHistory,fetchUsRepairHistory,fetchUsEquityCanaryHistory,repairFailureCode,US_REPAIR_SYMBOLS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,preferUsEquitySecondaryPrimary,planUsRecovery,XL_FALLBACK_ETFS,type HomeEtf} from "./bluebelly-home-etf-history";
+import {expectedHomeEtfSession,fetchHomeEtfHistory,fetchUsRepairHistory,fetchUsEquityCanaryHistory,repairFailureCode,US_REPAIR_SYMBOLS,DIVERGENCE_REPAIR_ETFS,US_EQUITY_CANARY,PREFERRED_US_ETFS,PREFERRED_US_EQUITIES,preferUsEquitySecondaryPrimary,planUsRecovery,XL_FALLBACK_ETFS,type HomeEtf} from "./bluebelly-home-etf-history";
 import {ADDITIONAL_US_STOCKS,EUROPE_STOCKS,ASIA_STOCKS,findStockIdentity,activeListingHistoryStart} from "./bluebelly-equity-universe";
 import {nasdaqCompletedSessionRange,admitNasdaqSessionDay} from "./bluebelly-nasdaq-session-range.ts";
 import {fetchEuropeanStockHistory} from "./bluebelly-europe-stock-history";
@@ -617,7 +617,7 @@ const loadExtrasForSession = cacheMarketPayload(async (session:string|null) => {
       : null)
     .catch(() => null);
   return [...extraRows, ...rateRows, ...creditRows, ...globalRateRows, moveRow].filter((row): row is RawSeries => Boolean(row));
-}, "alchemy-market-monitor-extras-v16-packed", EXTRA_REVALIDATE);
+}, "alchemy-market-monitor-extras-v17-packed", EXTRA_REVALIDATE);
 export const loadExtras=()=>loadExtrasForSession(expectedHomeEtfSession(new Date()));
 // Request-driven only: independent cache, six-hour per-symbol provider TTL,
 // hourly partial-cache retry, bounded concurrency and total batch budget.
@@ -1027,7 +1027,7 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
   }));
   if(expected){
     const bySymbol=new Map(rawRows.map(r=>[r.symbol,r]));
-    const behind=new Set([...US_REPAIR_SYMBOLS,...US_EQUITY_CANARY,...PREFERRED_US_EQUITIES].filter(symbol=>{
+    const behind=new Set([...US_REPAIR_SYMBOLS,...DIVERGENCE_REPAIR_ETFS,...US_EQUITY_CANARY,...PREFERRED_US_EQUITIES].filter(symbol=>{
       const r=bySymbol.get(symbol),last=r?.points.at(-1);
       return !last||new Date(last.time*1000).toISOString().slice(0,10)<expected;
     }));
@@ -1095,5 +1095,5 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
   };
 }
 
-const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v19-packed", 300);
+const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v20-packed", 300);
 export const getMarketMonitor=()=>getMarketMonitorForSession(expectedHomeEtfSession(new Date()));
