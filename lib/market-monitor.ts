@@ -268,6 +268,10 @@ const EXTRA_SPECS: ExtraSpec[] = [
   { id: "xlre", providerSymbol: "XLRE", assetClass: "etf", label: "XLRE Real Estate", type: "Sector", benchmark: "spx" },
   { id: "xlc", providerSymbol: "XLC", assetClass: "etf", label: "XLC Communication", type: "Sector", benchmark: "spx" },
 
+  { id: "iwf", providerSymbol: "IWF", assetClass: "etf", label: "Russell 1000 Growth · IWF", type: "Major Index", benchmark: "spx" },
+  { id: "iwd", providerSymbol: "IWD", assetClass: "etf", label: "Russell 1000 Value · IWD", type: "Major Index", benchmark: "spx" },
+  { id: "kre", providerSymbol: "KRE", assetClass: "etf", label: "Regional Banks · KRE", type: "Credit / Risk", benchmark: "spx" },
+  { id: "bkln", providerSymbol: "BKLN", assetClass: "etf", label: "Senior Loans · BKLN", type: "Credit / Risk", benchmark: "hyg" },
   { id: "hyg", providerSymbol: "HYG", assetClass: "etf", label: "High Yield Credit · HYG", type: "Credit / Risk", benchmark: "spx" },
   { id: "lqd", providerSymbol: "LQD", assetClass: "etf", label: "Investment Grade Credit · LQD", type: "Credit / Risk", benchmark: "spx" },
   { id: "jnk", providerSymbol: "JNK", assetClass: "etf", label: "High Yield Credit · JNK", type: "Credit / Risk", benchmark: "spx" },
