@@ -1,3 +1,4 @@
+import RegimeEconomicDrivers from "@/components/blue-desk/RegimeEconomicDrivers";
 import Link from "next/link";
 import {headers} from "next/headers";
 import {notFound} from "next/navigation";
@@ -126,6 +127,7 @@ export default async function ResearchLensPage({params}:Props){
    </header>
    <RegimeScenarioMatch read={projectLensReconciliation({lens:lens.id,now,compare,live:liveRead,signal:liveLensSignal(lens.id,readings,rows,now),reviews:researchRevisions,prior:lens.stories[0]??null,dossier:null})}/>
    <RegimeLiveEvidence read={liveRead} signal={liveLensSignal(lens.id,readings,rows,now)}/>
+   <RegimeEconomicDrivers scope={lens.id}/>
    {lens.id==="breadth"||lens.id==="ai"?<RegimeCompareEvidence compare={compare} host={host}/>:null}
    {researchRevisions.length?<section id="current-research-revisions" data-regime-research-revisions="source-reviewed-provisional" aria-label="Latest reviewed research and conditional watch ideas" style={{margin:"18px 0"}}>
      <span className={styles.kicker}>DATED SOURCE REVIEW · RESEARCH REVISION</span>
