@@ -996,7 +996,8 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
     if(dated.length)console.info(JSON.stringify({event:"bluebelly_nasdaq_completed_session_health",expected,sourceDated:dated.length,latest:dated.filter(d=>d===expected).length,behind:dated.filter(d=>d<expected).length,newest:dated.sort().at(-1)??null}));
   }
   const homeTape=[{id:"spx-proxy",symbol:"SPY"},{id:"rsp",symbol:"RSP"},
-    {id:"ndx",symbol:"QQQ"},{id:"smh",symbol:"SMH"},{id:"soxx",symbol:"SOXX"}] as const;
+    {id:"ndx",symbol:"QQQ"},{id:"smh",symbol:"SMH"},{id:"soxx",symbol:"SOXX"},
+    {id:"gold-proxy",symbol:"GLD"},{id:"dxy",symbol:"UUP"}] as const;
   const sectorProviderFailures:string[]=[];
   const sectorTape=XL_FALLBACK_ETFS.map(symbol=>({id:symbol.toLowerCase(),symbol}));
   await Promise.all([...homeTape,...sectorTape].map(async spec=>{
@@ -1010,8 +1011,8 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
       const fallbackDay=new Date(fallback.points.at(-1)!.time*1000).toISOString().slice(0,10);
       if(day&&fallbackDay<=day)return; // retain the better existing series
       const replacement:RawSeries={
-        id:spec.id,symbol:spec.symbol,label:current?.label??spec.symbol,
-        type:current?.type??((XL_FALLBACK_ETFS as readonly string[]).includes(spec.symbol)?"Sector":["SMH","SOXX"].includes(spec.symbol)?"AI / Semis":"Major Index"),
+        id:spec.id,symbol:spec.symbol,label:current?.label??(spec.symbol==="GLD"?"Gold · GLD proxy":spec.symbol==="UUP"?"US Dollar · UUP proxy":spec.symbol),
+        type:current?.type??(spec.symbol==="GLD"?"Metal":spec.symbol==="UUP"?"FX":(XL_FALLBACK_ETFS as readonly string[]).includes(spec.symbol)?"Sector":["SMH","SOXX"].includes(spec.symbol)?"AI / Semis":"Major Index"),
         benchmark:current?.benchmark??null,frequency:"daily",...fallback,
       };
       if(index<0)rawRows.push(replacement);else rawRows[index]=replacement;
@@ -1090,5 +1091,5 @@ async function loadMarketMonitor(session:string|null): Promise<MarketMonitor> {
   };
 }
 
-const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v18-packed", 300);
+const getMarketMonitorForSession = cacheMarketPayload(loadMarketMonitor, "alchemy-cross-asset-market-monitor-v19-packed", 300);
 export const getMarketMonitor=()=>getMarketMonitorForSession(expectedHomeEtfSession(new Date()));
