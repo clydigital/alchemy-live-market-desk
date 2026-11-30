@@ -357,9 +357,9 @@ test("v2 E1 checklist history reconciles only with applied account-scoped E1 and
   assert.equal(unrelated.healthy, false);
 });
 
-test("14 audited filename restamps reconcile only with exact applied migration names", () => {
+test("15 audited filename restamps reconcile only with exact applied migration names", () => {
   const pairs = Object.entries(VERIFIED_PRODUCTION_MIGRATION_NAME_RESTAMPS);
-  assert.equal(pairs.length, 14);
+  assert.equal(pairs.length, 15);
   const expected = pairs.map(([name], i) => ({
     version: `202610${String(i + 1).padStart(8,"0")}`, name,
   }));
@@ -368,8 +368,8 @@ test("14 audited filename restamps reconcile only with exact applied migration n
   }));
   const clean = assessProductionSchemaDrift(expected, applied);
   assert.equal(clean.healthy, true);
-  assert.equal(clean.expectedCount, 14);
-  assert.equal(clean.appliedCount, 14);
+  assert.equal(clean.expectedCount, 15);
+  assert.equal(clean.appliedCount, 15);
   assert.equal(clean.missing.length, 0);
   assert.deepEqual(
     clean.historicalAliases.map(row => [row.expectedName, row.appliedName]),
@@ -403,6 +403,7 @@ test("the four restored production receipts require exact ledger names, not infe
     "x_wire_beginnertrades_roster",
     "x_wire_oddstats_roster",
     "bluebelly_source_only_publication_fence",
+    "x_wire_sara_eisen_roster",
   ];
   for (const name of restored) {
     const expected = [{version: "20261107080500", name}];
