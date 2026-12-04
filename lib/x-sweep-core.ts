@@ -43,8 +43,9 @@ export const X_CORE_ROSTER = Object.freeze([
   { handle: "OddStats", focus: "statistics" },
   { handle: "DrJStrategy", focus: "markets" },
   { handle: "SaraEisen", focus: "macro" },
+  { handle: "LizAnnSonders", focus: "macro" },
 ] as const);
-// 27 Nov owner update: 14 active accounts; retired accounts remain audit history.
+// 4 Dec owner update: 15 active accounts; retired accounts remain audit history.
 export const X_WIRE_EXCLUDED_HANDLES = Object.freeze(["gordianknotdev","beginnertrades","bluekurtic"] as const);
 export function isExcludedXWireHandle(handle: string): boolean {
   return X_WIRE_EXCLUDED_HANDLES.some(blocked =>

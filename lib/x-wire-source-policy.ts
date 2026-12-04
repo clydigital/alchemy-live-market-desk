@@ -1,5 +1,5 @@
 /** Source routing is an attention/cost policy, never an evidence grade. */
-export const X_ANALYST_HANDLES = new Set(["oddstats","macropaperr","hfi_research","kobeissiletter","drjstrategy"]);
+export const X_ANALYST_HANDLES = new Set(["oddstats","macropaperr","hfi_research","kobeissiletter","drjstrategy","lizannsonders"]);
 export const X_ALERT_HANDLES = new Set(["firstsquawk","zerohedge","currentreport1"]);
 const normalize=(handle:string)=>handle.toLowerCase();
 export function xWireSourcePolicy(handle:string){
