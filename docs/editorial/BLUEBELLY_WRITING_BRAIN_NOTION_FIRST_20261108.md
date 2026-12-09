@@ -36,3 +36,8 @@
 
 ## Rollback
 Stop using the new editorial ledger and revert the private link/contract if necessary. Existing Supabase history remains available; do not turn on old scheduled PDF/HTML producers as an automatic rollback. Re-enabling generation would require separate authorisation and cost/source audit.
+
+## AP and AI structural context — 10 December 2026
+- AP discovery: read the existing approved MacroPulse AP handoff and permitted dated source links; independently discover AP originals when that handoff is unavailable. Verify AP's report and the relevant issuer/regulator release, distinguish reporting from official confirmation, deduplicate event roots. No AP raw body/image ingestion, no Google wrapper citation, no automatic publication. AP feeds remain candidate sources until verified in actual ingestion receipts.
+- For AI theses, reuse latest material verified AI16 adoption/paid conversion/power/capex and inference pricing evidence. If unavailable and material, run a bounded Whizi AI Stats lookup and verify original publication, metric definition, unit, period and actual versus forecast. Use OpenRouter public model catalog as list-price context only (changing unweighted basket, not realized revenue or usage). Independent BB original-source research must remain possible without Pareto; no private API dependency or new scheduled collector.
+- Interpret economics against issuer cash conversion, margins, customer concentration, financing, rival explanations and next tests; old metrics are structural context, not fresh headlines. Add verified evidence to the matching living Notion thesis and reviewed recap only through the existing editorial gate. No public raw-feed exposure, automatic score or Story mutation, or extra task.
