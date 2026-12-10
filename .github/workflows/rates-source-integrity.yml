@@ -1,8 +1,7 @@
 name: Rates Source Integrity Watch
 
 on:
-  schedule:
-    - cron: "17 */6 * * *"
+  # Retired 2026-12-11: no periodic checks against the paused BB host.
   workflow_dispatch:
 
 permissions:
