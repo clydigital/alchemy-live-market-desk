@@ -41,13 +41,15 @@ test("Vercel owns acquisition and bounded source-only X retry cadence", () => {
   );
 });
 
-test("GitHub Actions is a delayed fallback for the same canonical slots", () => {
+test("legacy GitHub research fallback is manual-only after Pareto cutover", () => {
   for (const schedule of [
     "45 2 * * *",
     "45 14 * * *",
   ]) {
-    assert.match(liveWorkflow, new RegExp(`cron: ["']${schedule.replaceAll("*", "\\*")}["']`));
+    assert.doesNotMatch(liveWorkflow, new RegExp(`cron: ["']${schedule.replaceAll("*", "\\*")}["']`));
   }
+  assert.doesNotMatch(liveWorkflow, /^  schedule:/m);
+  assert.match(liveWorkflow, /^  workflow_dispatch:/m);
   assert.match(liveWorkflow, /RETRY_KEY="github-scheduled"/);
   assert.match(liveWorkflow, /for attempt in \{1\.\.8\}/);
 });
@@ -55,7 +57,10 @@ test("GitHub Actions is a delayed fallback for the same canonical slots", () => 
  test("scheduled fallback and X retries remain bounded", () => {
   assert.equal(config.crons.length, 38);
   assert.equal(config.crons.filter((c: {path: string}) => /-intelligence(?:-watchdog)?$/.test(c.path)).length, 4);
-  assert.equal((liveWorkflow.match(/^\s+- cron:/gm) ?? []).length, 2);
+  assert.equal((liveWorkflow.match(/^\s+- cron:/gm) ?? []).length, 0);
+  const ratesWatch = readFileSync(new URL("../.github/workflows/rates-source-integrity.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(ratesWatch, /^  schedule:/m);
+  assert.match(ratesWatch, /^  workflow_dispatch:/m);
   const jules = readFileSync(new URL("../.github/workflows/jules-market-brief-ci-feedback.yml", import.meta.url), "utf8");
   assert.match(jules, /workflow_run:/);
   assert.ok(jules.includes("27 */6 * * *"));
