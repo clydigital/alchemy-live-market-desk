@@ -1,4 +1,6 @@
-# Production research automation routing
+# Historical production research automation routing
+
+**Retirement decision, 11 December 2026:** Pareto is the sole active research dashboard. Bluebelly hosting is paused. The legacy `run-live-research.yml` and `rates-source-integrity.yml` workflows are manual-dispatch only; do not invoke them routinely or reactivate hosting. The schedules and runtime flags below describe historical architecture, not current operational requirements. Preserve shared database backups, historical transcripts, thesis records and archival data. See [Pareto operating policy](https://github.com/clydigital/pareto/blob/main/docs/PARETO_ONLY_OPERATING_POLICY_20261211.md).
 
 Full Live Desk research has two canonical slots: **09:30** and **21:30 Asia/Kuala_Lumpur**.
 

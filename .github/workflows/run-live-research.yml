@@ -1,12 +1,7 @@
 name: Run Live Research Now
 
 on:
-  schedule:
-    # One cross-scheduler fallback per canonical slot, after Vercel primary/watchdogs.
-    - cron: "45 2 * * *"
-    - cron: "45 14 * * *"
-    # Research Gap scheduled ownership is Vercel-primary. GitHub retains
-    # workflow_dispatch research_gap_cycle as an audited manual fallback.
+  # Retired 2026-12-11: Pareto owns active research. Historical manual dispatch only.
   workflow_dispatch:
     inputs:
       mode:
